@@ -1,0 +1,1146 @@
+{
+  "sourceLanguage" : "en",
+  "version" : "1.0",
+  "strings" : {
+    "Shortcut" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raccourci"
+          }
+        }
+      }
+    },
+    "Quit AppLancelot" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitter AppLancelot"
+          }
+        }
+      }
+    },
+    "⌥Space" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌥Espace"
+          }
+        }
+      }
+    },
+    "⌃⌥Space" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌃⌥Espace"
+          }
+        }
+      }
+    },
+    "⌘Space" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌘Espace"
+          }
+        }
+      }
+    },
+    "macOS refused the shortcut %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS a refusé le raccourci %@."
+          }
+        }
+      }
+    },
+    "Choose another one in the AppLancelot menu, in the menu bar." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez-en un autre dans le menu AppLancelot, dans la barre des menus."
+          }
+        }
+      }
+    },
+    "Spotlight still uses ⌘Space" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spotlight utilise encore ⌘Espace"
+          }
+        }
+      }
+    },
+    "In System Settings, open Keyboard > Keyboard Shortcuts > Spotlight and turn off “Show Spotlight search”. AppLancelot will then answer to ⌘Space." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans Réglages Système, ouvrez Clavier > Raccourcis clavier > Spotlight et désactivez « Afficher la recherche Spotlight ». AppLancelot répondra alors à ⌘Espace."
+          }
+        }
+      }
+    },
+    "Open Keyboard Settings" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir les réglages Clavier"
+          }
+        }
+      }
+    },
+    "Later" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus tard"
+          }
+        }
+      }
+    },
+    "%@ could not be opened." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’ouvrir %@."
+          }
+        }
+      }
+    },
+    "No result" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun résultat"
+          }
+        }
+      }
+    },
+    "Search Apps and Actions" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechercher une app ou une action"
+          }
+        }
+      }
+    },
+    "Left Half" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moitié gauche"
+          }
+        }
+      }
+    },
+    "Right Half" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moitié droite"
+          }
+        }
+      }
+    },
+    "Top Half" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moitié haute"
+          }
+        }
+      }
+    },
+    "Bottom Half" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moitié basse"
+          }
+        }
+      }
+    },
+    "Left Third" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiers gauche"
+          }
+        }
+      }
+    },
+    "Center Third" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiers central"
+          }
+        }
+      }
+    },
+    "Right Third" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiers droit"
+          }
+        }
+      }
+    },
+    "Left Two Thirds" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deux tiers à gauche"
+          }
+        }
+      }
+    },
+    "Right Two Thirds" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deux tiers à droite"
+          }
+        }
+      }
+    },
+    "Fill Screen" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplir l’écran"
+          }
+        }
+      }
+    },
+    "Full Screen" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plein écran"
+          }
+        }
+      }
+    },
+    "Next Display" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Écran suivant"
+          }
+        }
+      }
+    },
+    "Previous Display" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Écran précédent"
+          }
+        }
+      }
+    },
+    "Windows" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fenêtres"
+          }
+        }
+      }
+    },
+    "Use Keyboard Shortcuts" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utiliser les raccourcis clavier"
+          }
+        }
+      }
+    },
+    "Open System Settings" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir Réglages Système"
+          }
+        }
+      }
+    },
+    "Allow AppLancelot to move the windows of %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autoriser AppLancelot à déplacer les fenêtres de %@"
+          }
+        }
+      }
+    },
+    "In System & App Protection Override:\n\n1. Click + and choose AppLancelot. If it is already in the list, click ⓘ next to it, then +.\n2. Choose “Choose Apps”, then %@.\n3. Set %@ to “Always”.\n\nYou don’t need to give access to the whole Mac. The access works at once." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans « Ignorer les protections du système et des apps » :\n\n1. Cliquez sur + et choisissez AppLancelot. S’il est déjà dans la liste, cliquez sur ⓘ à côté de lui, puis sur +.\n2. Choisissez « Choisir des apps », puis %1$@.\n3. Réglez %2$@ sur « Toujours ».\n\nInutile de donner accès à tout le Mac. L’accès est actif immédiatement."
+          }
+        }
+      }
+    },
+    "In Privacy & Security, allow AppLancelot to control your Mac. It only reads and changes the position and size of windows." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans Confidentialité et sécurité, autorisez AppLancelot à contrôler votre Mac. L’app lit et modifie seulement la position et la taille des fenêtres."
+          }
+        }
+      }
+    },
+    "Halves" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moitiés"
+          }
+        }
+      }
+    },
+    "Quarters" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quarts d’écran"
+          }
+        }
+      }
+    },
+    "Thirds" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiers"
+          }
+        }
+      }
+    },
+    "Fourths" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Colonnes en quarts"
+          }
+        }
+      }
+    },
+    "Sixths" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sixièmes"
+          }
+        }
+      }
+    },
+    "Eighths" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Huitièmes"
+          }
+        }
+      }
+    },
+    "Ninths" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neuvièmes"
+          }
+        }
+      }
+    },
+    "Twelfths" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Douzièmes"
+          }
+        }
+      }
+    },
+    "Sixteenths" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seizièmes"
+          }
+        }
+      }
+    },
+    "Size" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taille"
+          }
+        }
+      }
+    },
+    "Move" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Position"
+          }
+        }
+      }
+    },
+    "Displays" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Écrans"
+          }
+        }
+      }
+    },
+    "Arrange Windows" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ranger les fenêtres"
+          }
+        }
+      }
+    },
+    "Tiling" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiling"
+          }
+        }
+      }
+    },
+    "Center Half" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moitié centrale"
+          }
+        }
+      }
+    },
+    "Top Left" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coin haut gauche"
+          }
+        }
+      }
+    },
+    "Top Right" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coin haut droit"
+          }
+        }
+      }
+    },
+    "Bottom Left" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coin bas gauche"
+          }
+        }
+      }
+    },
+    "Bottom Right" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coin bas droit"
+          }
+        }
+      }
+    },
+    "Center Two Thirds" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deux tiers au centre"
+          }
+        }
+      }
+    },
+    "Top Third" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiers haut"
+          }
+        }
+      }
+    },
+    "Middle Third" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiers du milieu"
+          }
+        }
+      }
+    },
+    "Bottom Third" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiers bas"
+          }
+        }
+      }
+    },
+    "Top Two Thirds" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deux tiers en haut"
+          }
+        }
+      }
+    },
+    "Bottom Two Thirds" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deux tiers en bas"
+          }
+        }
+      }
+    },
+    "Top Left Two Thirds" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deux tiers, coin haut gauche"
+          }
+        }
+      }
+    },
+    "Top Right Two Thirds" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deux tiers, coin haut droit"
+          }
+        }
+      }
+    },
+    "Bottom Left Two Thirds" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deux tiers, coin bas gauche"
+          }
+        }
+      }
+    },
+    "Bottom Right Two Thirds" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deux tiers, coin bas droit"
+          }
+        }
+      }
+    },
+    "Left Three Fourths" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trois quarts à gauche"
+          }
+        }
+      }
+    },
+    "Center Three Fourths" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trois quarts au centre"
+          }
+        }
+      }
+    },
+    "Right Three Fourths" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trois quarts à droite"
+          }
+        }
+      }
+    },
+    "Almost Fill Screen" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplir presque l’écran"
+          }
+        }
+      }
+    },
+    "Full Height" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toute la hauteur"
+          }
+        }
+      }
+    },
+    "Larger" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agrandir"
+          }
+        }
+      }
+    },
+    "Smaller" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réduire"
+          }
+        }
+      }
+    },
+    "Wider" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Élargir"
+          }
+        }
+      }
+    },
+    "Narrower" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rétrécir"
+          }
+        }
+      }
+    },
+    "Taller" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Augmenter la hauteur"
+          }
+        }
+      }
+    },
+    "Shorter" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diminuer la hauteur"
+          }
+        }
+      }
+    },
+    "Double Width to the Left" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Doubler la largeur vers la gauche"
+          }
+        }
+      }
+    },
+    "Double Width to the Right" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Doubler la largeur vers la droite"
+          }
+        }
+      }
+    },
+    "Double Height Upwards" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Doubler la hauteur vers le haut"
+          }
+        }
+      }
+    },
+    "Double Height Downwards" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Doubler la hauteur vers le bas"
+          }
+        }
+      }
+    },
+    "Keep Left Half of Window" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garder la moitié gauche de la fenêtre"
+          }
+        }
+      }
+    },
+    "Keep Right Half of Window" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garder la moitié droite de la fenêtre"
+          }
+        }
+      }
+    },
+    "Keep Top Half of Window" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garder la moitié haute de la fenêtre"
+          }
+        }
+      }
+    },
+    "Keep Bottom Half of Window" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garder la moitié basse de la fenêtre"
+          }
+        }
+      }
+    },
+    "Restore" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rétablir"
+          }
+        }
+      }
+    },
+    "Center" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Centrer"
+          }
+        }
+      }
+    },
+    "Center Above the Middle" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Centrer un peu plus haut"
+          }
+        }
+      }
+    },
+    "Move to Left Edge" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déplacer au bord gauche"
+          }
+        }
+      }
+    },
+    "Move to Right Edge" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déplacer au bord droit"
+          }
+        }
+      }
+    },
+    "Move to Top Edge" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déplacer au bord haut"
+          }
+        }
+      }
+    },
+    "Move to Bottom Edge" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déplacer au bord bas"
+          }
+        }
+      }
+    },
+    "Arrange All in a Grid" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout ranger en grille"
+          }
+        }
+      }
+    },
+    "Arrange All in Rows" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout ranger en lignes"
+          }
+        }
+      }
+    },
+    "Arrange All in Columns" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout ranger en colonnes"
+          }
+        }
+      }
+    },
+    "Arrange This App in a Grid" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ranger cette app en grille"
+          }
+        }
+      }
+    },
+    "Cascade All" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout ranger en cascade"
+          }
+        }
+      }
+    },
+    "Cascade This App" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ranger cette app en cascade"
+          }
+        }
+      }
+    },
+    "Mirror All" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout inverser gauche-droite"
+          }
+        }
+      }
+    },
+    "Turn Tiling On or Off" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activer ou désactiver le tiling"
+          }
+        }
+      }
+    },
+    "Float or Tile Window" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sortir la fenêtre du tiling ou l’y remettre"
+          }
+        }
+      }
+    },
+    "Swap with Next Window" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Échanger avec la fenêtre suivante"
+          }
+        }
+      }
+    },
+    "Swap with Previous Window" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Échanger avec la fenêtre précédente"
+          }
+        }
+      }
+    },
+    "Display %lld" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Écran %lld"
+          }
+        }
+      }
+    },
+    "Fourth" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quart"
+          }
+        }
+      }
+    },
+    "Sixth" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sixième"
+          }
+        }
+      }
+    },
+    "Eighth" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Huitième"
+          }
+        }
+      }
+    },
+    "Ninth" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neuvième"
+          }
+        }
+      }
+    },
+    "Twelfth" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Douzième"
+          }
+        }
+      }
+    },
+    "Sixteenth" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seizième"
+          }
+        }
+      }
+    },
+    "%@: column %lld" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ : colonne %lld"
+          }
+        }
+      }
+    },
+    "%@: column %lld, row %lld" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ : colonne %2$lld, ligne %3$lld"
+          }
+        }
+      }
+    },
+    "Tile Windows Automatically" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disposer les fenêtres automatiquement"
+          }
+        }
+      }
+    },
+    "None" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune"
+          }
+        }
+      }
+    },
+    "%lld points" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld points"
+          }
+        }
+      }
+    },
+    "Gaps" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marges"
+          }
+        }
+      }
+    },
+    "Tiled Apps" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apps disposées"
+          }
+        }
+      }
+    },
+    "Not allowed yet" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas encore autorisée"
+          }
+        }
+      }
+    }
+  }
+}

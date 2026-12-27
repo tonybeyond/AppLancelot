@@ -1,0 +1,11 @@
+.DS_Store
+.build/
+.swiftpm/
+DerivedData/
+xcuserdata/
+*.xcodeproj/
+dist/
+# Working notes and the private test bench
+reports/
+research_notes/
+Spike/

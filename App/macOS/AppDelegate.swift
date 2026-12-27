@@ -1,0 +1,212 @@
+import AppKit
+import LauncherKit
+import WindowKit
+
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    private let library: AppLibrary
+    private lazy var launcher = LauncherController(library: library)
+    private let hotKeys = HotKeys()
+    private lazy var windows = WindowController(hotKeys: hotKeys)
+    private static let launcherHotKeyID: UInt32 = 1
+    private var statusItem: NSStatusItem?
+
+    override init() {
+        #if DEBUG
+        // The self-check must not touch the real history.
+        if CommandLine.arguments.contains("--selfcheck") {
+            library = AppLibrary(usageURL: .temporaryDirectory.appending(path: "\(UUID())/usage.json"))
+            super.init()
+            return
+        }
+        #endif
+        library = AppLibrary()
+        super.init()
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.mainMenu = makeMainMenu()
+        launcher.prepare()
+        library.onChange = { [weak self] in self?.launcher.libraryChanged() }
+        library.start()
+        launcher.onWindowAction = { [weak self] in self?.windows.perform($0) }
+
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        item.button?.image = NSImage(systemSymbolName: "magnifyingglass.circle", accessibilityDescription: "AppLancelot")
+        let menu = NSMenu()
+        menu.delegate = self
+        item.menu = menu
+        statusItem = item
+
+        #if DEBUG
+        if let i = CommandLine.arguments.firstIndex(of: "--selfcheck"), CommandLine.arguments.count > i + 1 {
+            return SelfCheck.run(launcher: launcher, library: library, folder: URL(filePath: CommandLine.arguments[i + 1]))
+        }
+        #endif
+        if CommandLine.arguments.contains("--benchmark") {
+            Benchmark.run(launcher: launcher, library: library)
+        } else {
+            windows.start()
+            if !register(.saved) { shortcutRefused(.saved) }
+        }
+    }
+
+    private func register(_ shortcut: Shortcut) -> Bool {
+        hotKeys.register(shortcut.combo, id: Self.launcherHotKeyID) { [weak self] in self?.launcher.toggle() }
+    }
+
+    /// Opening the app again from the Finder is the way in when the shortcut is unavailable.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        launcher.show()
+        return false
+    }
+
+    func applicationWillTerminate(_ notification: Notification) { library.saveUsage() }
+
+    // MARK: Menus
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        menu.addItem(withTitle: String(localized: "Search Apps and Actions"), action: #selector(showLauncher), keyEquivalent: "").target = self
+        menu.addItem(.separator())
+        menu.addItem(.sectionHeader(title: String(localized: "Shortcut")))
+        for shortcut in Shortcut.allCases {
+            let item = menu.addItem(withTitle: shortcut.title, action: #selector(chooseShortcut), keyEquivalent: "")
+            item.target = self
+            item.representedObject = shortcut.rawValue
+            item.state = shortcut == .saved ? .on : .off
+        }
+        menu.addItem(.separator())
+        let windowsItem = menu.addItem(withTitle: String(localized: "Windows"), action: nil, keyEquivalent: "")
+        windowsItem.submenu = makeWindowsMenu()
+        let tilingItem = menu.addItem(withTitle: String(localized: "Tiling"), action: nil, keyEquivalent: "")
+        tilingItem.submenu = makeTilingMenu()
+        menu.addItem(.separator())
+        menu.addItem(withTitle: String(localized: "Quit AppLancelot"), action: #selector(NSApplication.terminate), keyEquivalent: "q")
+    }
+
+    private func makeWindowsMenu() -> NSMenu {
+        let menu = NSMenu()
+        for group in WindowAction.Group.allCases where group != .tiling {
+            if [.size, .displays].contains(group) { menu.addItem(.separator()) }
+            let submenu = NSMenu()
+            submenu.autoenablesItems = false
+            for action in WindowAction.all where action.group == group {
+                if case .display(let number) = action.kind, number > NSScreen.screens.count { continue }
+                let item = addItem(for: action, to: submenu)
+                // The tiling already arranges everything.
+                if group == .arrange { item.isEnabled = !windows.isTiling }
+            }
+            menu.addItem(withTitle: group.title, action: nil, keyEquivalent: "").submenu = submenu
+        }
+        menu.addItem(.separator())
+        let toggle = menu.addItem(withTitle: String(localized: "Use Keyboard Shortcuts"), action: #selector(toggleWindowShortcuts), keyEquivalent: "")
+        toggle.target = self
+        toggle.state = windows.shortcutsEnabled ? .on : .off
+        return menu
+    }
+
+    private func makeTilingMenu() -> NSMenu {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        for action in WindowAction.all where action.group == .tiling {
+            let item = addItem(for: action, to: menu)
+            if case .toggleTiling = action.kind {
+                item.title = String(localized: "Tile Windows Automatically")
+                item.state = windows.isTiling ? .on : .off
+            } else {
+                item.isEnabled = windows.isTiling
+            }
+        }
+        menu.addItem(.separator())
+        let gaps = NSMenu()
+        for gap in WindowController.gaps {
+            let item = gaps.addItem(withTitle: gap == 0 ? String(localized: "None") : String(localized: "\(gap) points"), action: #selector(chooseGap), keyEquivalent: "")
+            item.target = self
+            item.tag = gap
+            item.state = gap == windows.gap ? .on : .off
+        }
+        menu.addItem(withTitle: String(localized: "Gaps"), action: nil, keyEquivalent: "").submenu = gaps
+        menu.addItem(.separator())
+        menu.addItem(.sectionHeader(title: String(localized: "Tiled Apps")))
+        let apps = WindowController.regularApps.sorted { ($0.localizedName ?? "").localizedStandardCompare($1.localizedName ?? "") == .orderedAscending }
+        for app in apps {
+            let item = menu.addItem(withTitle: app.localizedName ?? "?", action: #selector(toggleTiledApp), keyEquivalent: "")
+            item.target = self
+            item.representedObject = app
+            item.state = windows.tiles(app) ? .on : .off
+            if !WindowAccess.isAllowed(bundleID: app.bundleIdentifier) { item.subtitle = String(localized: "Not allowed yet") }
+        }
+        return menu
+    }
+
+    @discardableResult private func addItem(for action: WindowAction, to menu: NSMenu) -> NSMenuItem {
+        let item = menu.addItem(withTitle: action.title, action: #selector(runWindowAction), keyEquivalent: "")
+        item.target = self
+        item.representedObject = action.id
+        if windows.shortcutsEnabled, let (key, modifiers) = action.combo?.menuKey {
+            item.keyEquivalent = key
+            item.keyEquivalentModifierMask = modifiers
+        }
+        return item
+    }
+
+    /// Never displayed, but it is what makes ⌘C, ⌘V, ⌘A and ⌘Z work in the search field.
+    private func makeMainMenu() -> NSMenu {
+        let edit = NSMenu(title: "Edit")
+        edit.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
+        edit.addItem(withTitle: "Cut", action: #selector(NSText.cut), keyEquivalent: "x")
+        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Paste", action: #selector(NSText.paste), keyEquivalent: "v")
+        edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll), keyEquivalent: "a")
+        let main = NSMenu(), item = NSMenuItem()
+        item.submenu = edit
+        main.addItem(item)
+        return main
+    }
+
+    @objc private func showLauncher() { launcher.show() }
+
+    @objc private func toggleWindowShortcuts() { windows.shortcutsEnabled.toggle() }
+
+    @objc private func runWindowAction(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let action = WindowAction.named(raw) else { return }
+        windows.perform(action)
+    }
+
+    @objc private func chooseGap(_ sender: NSMenuItem) { windows.gap = sender.tag }
+
+    @objc private func toggleTiledApp(_ sender: NSMenuItem) {
+        if let app = sender.representedObject as? NSRunningApplication { windows.toggleTiles(app) }
+    }
+
+    @objc private func chooseShortcut(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let shortcut = Shortcut(rawValue: raw) else { return }
+        guard register(shortcut) else {
+            _ = register(.saved)
+            shortcutRefused(shortcut)
+            return
+        }
+        Shortcut.saved = shortcut
+        if shortcut == .commandSpace, Shortcut.spotlightUsesCommandSpace { explainSpotlight() }
+    }
+
+    private func shortcutRefused(_ shortcut: Shortcut) {
+        let alert = NSAlert()
+        alert.messageText = String(localized: "macOS refused the shortcut \(shortcut.title).")
+        alert.informativeText = String(localized: "Choose another one in the AppLancelot menu, in the menu bar.")
+        NSApp.activate()
+        alert.runModal()
+    }
+
+    private func explainSpotlight() {
+        let alert = NSAlert()
+        alert.messageText = String(localized: "Spotlight still uses ⌘Space")
+        alert.informativeText = String(localized: "In System Settings, open Keyboard > Keyboard Shortcuts > Spotlight and turn off “Show Spotlight search”. AppLancelot will then answer to ⌘Space.")
+        alert.addButton(withTitle: String(localized: "Open Keyboard Settings"))
+        alert.addButton(withTitle: String(localized: "Later"))
+        NSApp.activate()
+        if alert.runModal() == .alertFirstButtonReturn {
+            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension")!)
+        }
+    }
+}

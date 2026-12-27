@@ -1,0 +1,58 @@
+name: AppLancelot
+options:
+  bundleIdPrefix: com.cardolabs
+  deploymentTarget:
+    macOS: "27.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+packages:
+  LauncherKit:
+    path: Packages/LauncherKit
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+    SWIFT_APPROACHABLE_CONCURRENCY: YES
+    MARKETING_VERSION: "0.3"
+    CURRENT_PROJECT_VERSION: "3"
+    DEVELOPMENT_TEAM: B44N2NEE65
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_HARDENED_RUNTIME: YES
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+    SWIFT_EMIT_LOC_STRINGS: YES
+targets:
+  AppLancelot:
+    type: application
+    platform: macOS
+    sources:
+      - path: App/macOS
+        excludes: ["Info.plist"]
+    dependencies:
+      - package: LauncherKit
+    info:
+      path: App/macOS/Info.plist
+      properties:
+        CFBundleDisplayName: AppLancelot
+        CFBundleDevelopmentRegion: en
+        CFBundleLocalizations: [en, fr]
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.productivity
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        # Menu bar app: no Dock icon.
+        LSUIElement: true
+        NSHumanReadableCopyright: "© 2026 AppLancelot contributors. MIT License."
+    settings:
+      base:
+        PRODUCT_NAME: AppLancelot
+        PRODUCT_BUNDLE_IDENTIFIER: com.cardolabs.applancelot
+schemes:
+  AppLancelot:
+    build:
+      targets:
+        AppLancelot: all
+    test:
+      targets:
+        - package: LauncherKit/LauncherKitTests
+        - package: LauncherKit/WindowKitTests
