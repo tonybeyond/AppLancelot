@@ -7,6 +7,8 @@ final class WindowController {
     static let gaps = [0, 4, 8, 12, 16, 24]
     private let hotKeys: HotKeys
     private let engine = WindowEngine()
+    let zones: ZoneSnapper
+    private var editor: ZoneEditor?
     private let defaults: UserDefaults
     private var isExplaining = false
     private var observers: [any NSObjectProtocol] = []
@@ -15,12 +17,15 @@ final class WindowController {
     init(hotKeys: HotKeys, defaults: UserDefaults = .standard) {
         self.hotKeys = hotKeys
         self.defaults = defaults
+        zones = ZoneSnapper(defaults: defaults)
         defaults.register(defaults: ["windowShortcuts": true, "tilingGap": 8])
     }
 
     func start() {
         updateShortcuts()
         if isTiling { startTiling() }
+        zones.onDrop = { [weak self] in self?.place($0) }
+        zones.start()
     }
 
     // MARK: Settings
@@ -77,17 +82,17 @@ final class WindowController {
     }
 
     private static var areas: [CGRect] {
-        let mainHeight = NSScreen.screens.first?.frame.height ?? 0
-        return NSScreen.screens.map { Geometry.flipped($0.visibleFrame, mainScreenHeight: mainHeight) }
+        NSScreen.screens.map(\.area)
     }
 
     // MARK: Actions
 
     private func updateShortcuts() {
+        // All released first: the arrows change hands with the tiling.
+        for i in WindowAction.all.indices { hotKeys.unregister(id: Self.firstHotKeyID + UInt32(i)) }
         for (i, action) in WindowAction.all.enumerated() {
-            guard let combo = action.combo else { continue }
             let id = Self.firstHotKeyID + UInt32(i)
-            guard shortcutsEnabled else { hotKeys.unregister(id: id); continue }
+            guard shortcutsEnabled, let combo = action.combo(tiling: isTiling) else { continue }
             if !hotKeys.register(combo, id: id, action: { [weak self] in self?.perform(action) }) {
                 NSLog("AppLancelot: shortcut refused for \(action.id)")
             }
@@ -111,17 +116,46 @@ final class WindowController {
         }
     }
 
+    // MARK: Custom grid
+
+    private func place(_ drop: ZoneSnapper.Drop) {
+        guard let app = NSRunningApplication(processIdentifier: drop.window.pid) else { return }
+        guard WindowAccess.isAllowed(bundleID: app.bundleIdentifier) else { return explainAccess(to: app) }
+        let window = drop.window
+        Task {
+            for _ in 0..<2 {
+                let outcome = await engine.place(windowID: window.id, pid: window.pid, at: drop.target, inside: drop.area, original: window.frame)
+                guard case .moved(let frame) = outcome else {
+                    if outcome == .notAllowed { explainAccess(to: app) } else { NSSound.beep() }
+                    return
+                }
+                // The end of the drag can still move the window once.
+                try? await Task.sleep(for: .milliseconds(150))
+                if let now = ScreenWindows.frame(of: window.id), abs(now.minX - frame.minX) <= 2, abs(now.minY - frame.minY) <= 2 { break }
+            }
+            scheduleLayout()
+        }
+    }
+
+    func editGrid(on screen: NSScreen) {
+        guard editor == nil else { return }
+        editor = ZoneEditor(screen: screen, store: zones.store) { [weak self] in self?.editor = nil }
+        editor?.show()
+    }
+
     // MARK: Tiling
 
     func toggleTiling() {
         if isTiling {
             isTiling = false
             stopTiling()
+            updateShortcuts()
         } else {
             // Without a single app to move, turning it on would do nothing and say nothing.
             if !Self.regularApps.contains(where: tiles), let app = NSWorkspace.shared.frontmostApplication, app != .current { return explainAccess(to: app) }
             isTiling = true
             startTiling()
+            updateShortcuts()
         }
     }
 
@@ -168,11 +202,15 @@ final class WindowController {
         guard isTiling, pendingLayout == nil else { return }
         pendingLayout = Task {
             try? await Task.sleep(for: .milliseconds(20))
-            while NSEvent.pressedMouseButtons & 1 != 0, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(50)) }
+            var dragged = false, onGrid = false
+            while NSEvent.pressedMouseButtons & 1 != 0, !Task.isCancelled {
+                (dragged, onGrid) = (true, zones.isShowing)
+                try? await Task.sleep(for: .milliseconds(30))
+            }
             guard !Task.isCancelled else { return }
             // Cleared first: an event that arrives during the layout must ask for another one.
             pendingLayout = nil
-            await engine.layout(apps: managedApps(), areas: Self.areas, gap: Double(gap), frontPID: NSWorkspace.shared.frontmostApplication?.processIdentifier)
+            await engine.layout(apps: managedApps(), areas: Self.areas, gap: Double(gap), frontPID: NSWorkspace.shared.frontmostApplication?.processIdentifier, dragged: dragged && !onGrid)
         }
     }
 

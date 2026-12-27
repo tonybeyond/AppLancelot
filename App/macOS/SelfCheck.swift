@@ -57,12 +57,15 @@ enum SelfCheck {
             check("titles are different", titles.isEmpty, titles.joined(separator: ", "))
             let iconless = WindowAction.all.filter { $0.icon.representations.isEmpty }.map(\.id)
             check("every action has an icon", iconless.isEmpty, iconless.joined(separator: ", "))
-            let combos = WindowAction.all.compactMap(\.combo)
-            check("shortcuts are different", combos.count == 26 && Set(combos.map { [$0.key, $0.modifiers] }).count == combos.count, "\(combos.count)")
-            print("     " + WindowAction.all.filter { $0.combo != nil }.map { "\($0.title)=\($0.combo?.menuKey?.key.debugDescription ?? "?")" }.joined(separator: " "))
-            launcher.setQuery("ninth"); await pause()
+            for (tiling, count) in [(false, 25), (true, 30)] {
+                let combos = WindowAction.all.compactMap { $0.combo(tiling: tiling) }
+                check("shortcuts are different, tiling \(tiling)", combos.count == count && Set(combos).count == count, "\(combos.count)")
+            }
+            await checkGrid(check, folder)
+            launcher.show()
+            launcher.setQuery("sixth"); await pause()
             check("grid cells are found", launcher.resultNames.count == LauncherLayout.maxRows, launcher.resultNames.joined(separator: ", "))
-            picture("7-grille")
+            picture("7-sixiemes")
             launcher.setQuery("left half"); await pause()
             check("exact name comes first", launcher.resultNames.first == WindowAction.named("leftHalf")!.title, launcher.resultNames.joined(separator: ", "))
             let menu = NSMenu()
@@ -110,6 +113,85 @@ enum SelfCheck {
             print(failures == 0 ? "ALL OK" : "\(failures) FAILED")
             NSApp.terminate(nil)
         }
+    }
+
+    /// Works on its own settings: the user's grid is left alone.
+    private static func checkGrid(_ check: @MainActor (String, Bool, String) -> Void, _ folder: URL) async {
+        let name = "AppLancelotSelfCheck", defaults = UserDefaults(suiteName: name)!
+        defer { defaults.removePersistentDomain(forName: name) }
+        let store = ZoneStore(defaults: defaults), screen = NSScreen.main!
+        var closed = 0
+        let editor = ZoneEditor(screen: screen, store: store) { closed += 1 }
+        editor.show()
+        try? await Task.sleep(for: .milliseconds(150))
+        let view = editor.view
+        func mouse(_ type: NSEvent.EventType, _ x: Double, _ y: Double, _ flags: NSEvent.ModifierFlags = []) {
+            let p = view.convert(NSPoint(x: x * view.bounds.width, y: y * view.bounds.height), to: nil)
+            guard let event = NSEvent.mouseEvent(with: type, location: p, modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime,
+                                                 windowNumber: editor.window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) else { return }
+            switch type {
+            case .leftMouseDown: view.mouseDown(with: event)
+            case .leftMouseDragged: view.mouseDragged(with: event)
+            case .leftMouseUp: view.mouseUp(with: event)
+            default: view.mouseMoved(with: event)
+            }
+        }
+        func click(_ x: Double, _ y: Double, _ flags: NSEvent.ModifierFlags = []) { mouse(.leftMouseDown, x, y, flags); mouse(.leftMouseUp, x, y, flags) }
+        func drag(_ from: (Double, Double), _ to: (Double, Double)) {
+            mouse(.leftMouseDown, from.0, from.1); mouse(.leftMouseDragged, (from.0 + to.0) / 2, (from.1 + to.1) / 2)
+            mouse(.leftMouseDragged, to.0, to.1); mouse(.leftMouseUp, to.0, to.1)
+        }
+        func save(_ view: NSView, _ name: String) {
+            guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+            view.cacheDisplay(in: view.bounds, to: rep)
+            try? rep.representation(using: .png, properties: [:])?.write(to: folder.appending(path: "\(name).png"))
+        }
+        check("editor opens on the saved grid", view.grid == ZoneStore.standard, "")
+        click(0.505, 0.3, .shift)
+        check("shift-click splits across", view.grid.zones.count == 4 && view.grid.zones[1].height < 0.4, "\(view.grid.zones)")
+        click(0.1, 0.1)
+        check("click splits downwards", view.grid.zones.count == 5, "\(view.grid.zones.count)")
+        view.undo()
+        check("undo", view.grid.zones.count == 4, "")
+        drag((0.25, 0.5), (0.35, 0.5))
+        check("a line is dragged", abs(view.grid.zones[0].width - 0.35) < 0.001, "\(view.grid.zones[0].width)")
+        mouse(.mouseMoved, 0.9, 0.52)
+        save(view, "8-editeur")
+        drag((0.5, 0.1), (0.5, 0.8))
+        check("dragging across joins", view.grid.zones.count == 3, "\(view.grid.zones.count)")
+        let made = view.grid
+        view.onSave()
+        check("saved and closed", closed == 1 && store.grid(for: screen).zones.count == made.zones.count && !editor.window.isVisible, "")
+
+        // Drags of a window that this check moves itself, through the same code as the real mouse.
+        let snapper = ZoneSnapper(defaults: defaults)
+        snapper.store = store
+        var dropped: ZoneSnapper.Drop?
+        snapper.onDrop = { dropped = $0 }
+        let frame = screen.visibleFrame
+        let window = NSWindow(contentRect: NSRect(x: frame.midX, y: frame.midY, width: 300, height: 200), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.orderFrontRegardless()
+        try? await Task.sleep(for: .milliseconds(200))
+        let grab = NSPoint(x: window.frame.midX, y: window.frame.maxY - 10), far = NSPoint(x: frame.minX + 60, y: frame.midY)
+        snapper.handle(isUp: false, keyDown: true, at: grab)
+        snapper.handle(isUp: false, keyDown: true, at: far)
+        check("no grid when nothing moves", !snapper.isShowing, "")
+        window.setFrameOrigin(NSPoint(x: frame.minX + 20, y: frame.midY - 190))
+        try? await Task.sleep(for: .milliseconds(200))
+        snapper.handle(isUp: false, keyDown: true, at: far)
+        check("grid shows for a moving window", snapper.isShowing, "")
+        if let overlay = NSApp.windows.compactMap({ $0 as? ZoneOverlay }).first(where: \.isVisible) {
+            check("zone under the pointer is lit", overlay.view.highlighted == [0], "\(overlay.view.highlighted)")
+            save(overlay.view, "9-grille")
+        } else { check("overlay is visible", false, "") }
+        snapper.handle(isUp: false, keyDown: false, at: far)
+        check("releasing the key hides it", !snapper.isShowing, "")
+        snapper.handle(isUp: false, keyDown: true, at: far)
+        snapper.handle(isUp: true, keyDown: true, at: far)
+        let expected = Geometry.place(store.grid(for: screen).zones[0], in: screen.area)
+        check("dropping gives the zone", dropped?.target == expected && dropped?.window.id == UInt32(window.windowNumber) && !snapper.isShowing, "\(String(describing: dropped?.target)) \(expected)")
+        window.orderOut(nil)
     }
 
     private static func key(_ characters: String, _ code: Int, _ launcher: LauncherController) {

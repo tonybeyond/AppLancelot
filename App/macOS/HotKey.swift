@@ -2,7 +2,7 @@ import AppKit
 import Carbon
 import WindowKit
 
-struct KeyCombo: Equatable {
+struct KeyCombo: Hashable {
     let key: Int
     let modifiers: Int
 

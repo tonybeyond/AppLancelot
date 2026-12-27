@@ -64,7 +64,7 @@ private func go(_ a: String, _ w: CGRect = window, _ areas: [CGRect] = [laptop, 
 
     @Test func everyActionHasItsOwnID() { #expect(Set(WindowAction.all.map(\.id)).count == WindowAction.all.count) }
     @Test func gridCellsCoverTheScreen() {
-        for group in [WindowAction.Group.sixths, .eighths, .ninths, .twelfths, .sixteenths] {
+        for group in [WindowAction.Group.sixths] {
             for portrait in [false, true] {
                 var areaOf: [String: Double] = [:]
                 for a in WindowAction.all where a.group == group {
@@ -139,27 +139,6 @@ private func go(_ a: String, _ w: CGRect = window, _ areas: [CGRect] = [laptop, 
         let once = Geometry.arranged([w], as: .mirror, in: area)
         #expect(once == [CGRect(x: 800, y: 50, width: 300, height: 200)])
         #expect(Geometry.arranged(once, as: .mirror, in: area) == [w])
-    }
-    @Test(arguments: 1...8, [0.0, 8, 16]) func dwindle(n: Int, gap: Double) {
-        let f = Geometry.dwindle(minimums: Array(repeating: .zero, count: n), in: area, gap: gap)
-        #expect(f.count == n && !overlaps(f))
-        #expect(f.allSatisfy { area.insetBy(dx: gap, dy: gap).contains($0) })
-        #expect(f[0].minX == gap && f[0].minY == gap)
-        if n == 2 { let space = Double(f[1].minX - f[0].maxX); #expect(space == gap) }
-    }
-    @Test func dwindleHonoursMinimums() {
-        // 1200 wide: the second window refuses less than 800, so the first one gives way.
-        let f = Geometry.dwindle(minimums: [.zero, CGSize(width: 800, height: 100)], in: area, gap: 0)
-        #expect(f == [CGRect(x: 0, y: 0, width: 400, height: 900), CGRect(x: 400, y: 0, width: 800, height: 900)])
-        #expect(Geometry.dwindle(minimums: [CGSize(width: 700, height: 0), .zero], in: area, gap: 0)[0].width == 700)
-        // Impossible to satisfy: nothing goes negative or off the screen.
-        let g = Geometry.dwindle(minimums: Array(repeating: CGSize(width: 900, height: 900), count: 4), in: area, gap: 8)
-        #expect(g.allSatisfy { $0.width > 0 && $0.height > 0 && area.contains($0) })
-    }
-    @Test func dwindleCutsTheOtherWayWhenOnlyThatFits() {
-        let tall = CGSize(width: 200, height: 500), small = CGSize(width: 100, height: 130)
-        let f = Geometry.dwindle(minimums: [tall, small], in: CGRect(x: 0, y: 0, width: 440, height: 535), gap: 0)
-        #expect(f == [CGRect(x: 0, y: 0, width: 220, height: 535), CGRect(x: 220, y: 0, width: 220, height: 535)])
     }
     @Test func bandsRespectMinimums() {
         let columns = Geometry.bands(minimums: [0, 700, 0], rows: false, in: area)

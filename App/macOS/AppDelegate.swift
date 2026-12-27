@@ -80,6 +80,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         windowsItem.submenu = makeWindowsMenu()
         let tilingItem = menu.addItem(withTitle: String(localized: "Tiling"), action: nil, keyEquivalent: "")
         tilingItem.submenu = makeTilingMenu()
+        let gridItem = menu.addItem(withTitle: String(localized: "Custom Grid"), action: nil, keyEquivalent: "")
+        gridItem.submenu = makeGridMenu()
         menu.addItem(.separator())
         menu.addItem(withTitle: String(localized: "Quit AppLancelot"), action: #selector(NSApplication.terminate), keyEquivalent: "q")
     }
@@ -109,6 +111,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let menu = NSMenu()
         menu.autoenablesItems = false
         for action in WindowAction.all where action.group == .tiling {
+            if ["focusLeft", "swapLeft", "pushLeft"].contains(action.id) { menu.addItem(.separator()) }
             let item = addItem(for: action, to: menu)
             if case .toggleTiling = action.kind {
                 item.title = String(localized: "Tile Windows Automatically")
@@ -139,11 +142,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return menu
     }
 
+    private func makeGridMenu() -> NSMenu {
+        let menu = NSMenu()
+        let toggle = menu.addItem(withTitle: String(localized: "Show Grid While Dragging a Window"), action: #selector(toggleGrid), keyEquivalent: "")
+        toggle.target = self
+        toggle.state = windows.zones.isEnabled ? .on : .off
+        for screen in NSScreen.screens {
+            let title = NSScreen.screens.count == 1 ? String(localized: "Edit Grid…") : String(localized: "Edit Grid of \(screen.localizedName)…")
+            let item = menu.addItem(withTitle: title, action: #selector(editGrid), keyEquivalent: "")
+            item.target = self
+            item.representedObject = screen
+        }
+        menu.addItem(.separator())
+        menu.addItem(.sectionHeader(title: String(localized: "Key to Hold")))
+        for key in ZoneSnapper.Key.allCases {
+            let item = menu.addItem(withTitle: key.title, action: #selector(chooseGridKey), keyEquivalent: "")
+            item.target = self
+            item.representedObject = key.rawValue
+            item.state = key == windows.zones.key ? .on : .off
+        }
+        return menu
+    }
+
     @discardableResult private func addItem(for action: WindowAction, to menu: NSMenu) -> NSMenuItem {
         let item = menu.addItem(withTitle: action.title, action: #selector(runWindowAction), keyEquivalent: "")
         item.target = self
         item.representedObject = action.id
-        if windows.shortcutsEnabled, let (key, modifiers) = action.combo?.menuKey {
+        if windows.shortcutsEnabled, let (key, modifiers) = action.combo(tiling: windows.isTiling)?.menuKey {
             item.keyEquivalent = key
             item.keyEquivalentModifierMask = modifiers
         }
@@ -171,6 +196,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func runWindowAction(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? String, let action = WindowAction.named(raw) else { return }
         windows.perform(action)
+    }
+
+    @objc private func toggleGrid() { windows.zones.isEnabled.toggle() }
+
+    @objc private func editGrid(_ sender: NSMenuItem) {
+        if let screen = sender.representedObject as? NSScreen { windows.editGrid(on: screen) }
+    }
+
+    @objc private func chooseGridKey(_ sender: NSMenuItem) {
+        if let key = (sender.representedObject as? String).flatMap(ZoneSnapper.Key.init) { windows.zones.key = key }
     }
 
     @objc private func chooseGap(_ sender: NSMenuItem) { windows.gap = sender.tag }

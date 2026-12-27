@@ -11,10 +11,6 @@ extension WindowAction.Group {
         case .thirds: String(localized: "Thirds")
         case .fourths: String(localized: "Fourths")
         case .sixths: String(localized: "Sixths")
-        case .eighths: String(localized: "Eighths")
-        case .ninths: String(localized: "Ninths")
-        case .twelfths: String(localized: "Twelfths")
-        case .sixteenths: String(localized: "Sixteenths")
         case .size: String(localized: "Size")
         case .move: String(localized: "Move")
         case .displays: String(localized: "Displays")
@@ -56,21 +52,20 @@ extension WindowAction {
         "arrangeColumns": String(localized: "Arrange All in Columns"), "arrangeAppGrid": String(localized: "Arrange This App in a Grid"),
         "cascade": String(localized: "Cascade All"), "cascadeApp": String(localized: "Cascade This App"), "mirror": String(localized: "Mirror All"),
         "toggleTiling": String(localized: "Turn Tiling On or Off"), "toggleFloating": String(localized: "Float or Tile Window"),
-        "swapNext": String(localized: "Swap with Next Window"), "swapPrevious": String(localized: "Swap with Previous Window"),
+        "toggleSplit": String(localized: "Turn the Split"),
+        "focusLeft": String(localized: "Focus Left"), "focusRight": String(localized: "Focus Right"),
+        "focusUp": String(localized: "Focus Up"), "focusDown": String(localized: "Focus Down"),
+        "swapLeft": String(localized: "Swap Left"), "swapRight": String(localized: "Swap Right"),
+        "swapUp": String(localized: "Swap Up"), "swapDown": String(localized: "Swap Down"),
+        "pushLeft": String(localized: "Send Left"), "pushRight": String(localized: "Send Right"),
+        "pushUp": String(localized: "Send Up"), "pushDown": String(localized: "Send Down"),
     ]
 
     var title: String {
         switch kind {
         case .display(let number): return String(localized: "Display \(number)")
         case .cell(let column, let columns, let row, let rows, _):
-            let part = switch columns * rows {
-            case 4: String(localized: "Fourth")
-            case 6: String(localized: "Sixth")
-            case 8: String(localized: "Eighth")
-            case 9: String(localized: "Ninth")
-            case 12: String(localized: "Twelfth")
-            default: String(localized: "Sixteenth")
-            }
+            let part = columns * rows == 4 ? String(localized: "Fourth") : String(localized: "Sixth")
             return rows == 1 ? String(localized: "\(part): column \(column + 1)") : String(localized: "\(part): column \(column + 1), row \(row + 1)")
         default: return Self.titles[id] ?? id
         }
@@ -82,12 +77,9 @@ extension WindowAction {
             return id.replacing(/[A-Z]/) { " " + $0.output.lowercased() }
         }
         // Rectangle's names where it has one: "first fourth", "top left sixth".
-        let part = [4: "fourth", 6: "sixth", 8: "eighth", 9: "ninth", 12: "twelfth", 16: "sixteenth"][columns * rows]!
-        let ordinal = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth"][column]
-        if rows == 1 { return "\(ordinal) \(part)" }
-        let across = columns == 3 ? ["left", "center", "right"][column] : ordinal
-        let down = rows == 2 ? ["top", "bottom"][row] : rows == 3 ? ["top", "middle", "bottom"][row] : "row \(row + 1)"
-        return "\(down) \(across) \(part)"
+        let part = columns * rows == 4 ? "fourth" : "sixth"
+        if rows == 1 { return "\(["first", "second", "third", "fourth", "fifth", "sixth"][column]) \(part)" }
+        return "\(["top", "bottom"][row]) \(["left", "center", "right"][column]) \(part)"
     }
 
     /// Rectangle's recommended shortcuts. Keys are physical: in the same place on QWERTY, QWERTZ and AZERTY keyboards.
@@ -100,14 +92,30 @@ extension WindowAction {
             "leftTwoThirds": kVK_ANSI_E, "centerTwoThirds": kVK_ANSI_R, "rightTwoThirds": kVK_ANSI_T,
             "fill": kVK_Return, "center": kVK_ANSI_C, "restore": kVK_Delete, "larger": kVK_ANSI_Equal, "smaller": kVK_ANSI_Minus,
         ]
-        let shifted = ["fillHeight": kVK_UpArrow, "toggleTiling": kVK_ANSI_T, "toggleFloating": kVK_ANSI_F, "swapNext": kVK_RightArrow, "swapPrevious": kVK_LeftArrow]
+        let shifted = ["fillHeight": kVK_UpArrow, "toggleTiling": kVK_ANSI_T, "toggleFloating": kVK_ANSI_F, "toggleSplit": kVK_ANSI_S]
         let command = ["nextDisplay": kVK_RightArrow, "previousDisplay": kVK_LeftArrow]
         return plain.mapValues { KeyCombo(key: $0, modifiers: base) }
             .merging(shifted.mapValues { KeyCombo(key: $0, modifiers: base | shiftKey) }) { a, _ in a }
             .merging(command.mapValues { KeyCombo(key: $0, modifiers: base | cmdKey) }) { a, _ in a }
     }()
 
-    var combo: KeyCombo? { Self.combos[id] }
+    /// While tiling, the arrows work by direction, as in Hyprland, and replace the actions that use them otherwise.
+    private static let arrows: [String: KeyCombo] = {
+        let base = controlKey | optionKey
+        var combos: [String: KeyCombo] = [:]
+        for (name, key) in [("Left", kVK_LeftArrow), ("Right", kVK_RightArrow), ("Up", kVK_UpArrow), ("Down", kVK_DownArrow)] {
+            combos["focus\(name)"] = KeyCombo(key: key, modifiers: base)
+            combos["swap\(name)"] = KeyCombo(key: key, modifiers: base | shiftKey)
+            combos["push\(name)"] = KeyCombo(key: key, modifiers: base | cmdKey)
+        }
+        return combos
+    }()
+
+    func combo(tiling: Bool) -> KeyCombo? {
+        guard tiling else { return Self.combos[id] }
+        if let arrow = Self.arrows[id] { return arrow }
+        return Self.combos[id].flatMap { Self.arrows.values.contains($0) ? nil : $0 }
+    }
 
     /// A small screen with the part to cover filled in.
     var icon: NSImage {
@@ -142,6 +150,12 @@ extension WindowAction {
         case .double(.right), .halve(.right): "rectangle.righthalf.inset.filled"
         case .double(.top), .halve(.top): "rectangle.tophalf.inset.filled"
         case .double(.bottom), .halve(.bottom): "rectangle.bottomhalf.inset.filled"
+        case .focus(.left), .push(.left): "arrow.left"
+        case .focus(.right), .push(.right): "arrow.right"
+        case .focus(.top), .push(.top): "arrow.up"
+        case .focus(.bottom), .push(.bottom): "arrow.down"
+        case .toggleSplit: "rotate.right"
+        case .swap(.top), .swap(.bottom): "arrow.up.arrow.down"
         case .move(.left), .displayStep(-1): "arrow.left.to.line"
         case .move(.right), .displayStep: "arrow.right.to.line"
         case .move(.top): "arrow.up.to.line"

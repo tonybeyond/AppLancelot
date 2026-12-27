@@ -83,6 +83,12 @@ enum AX {
         return (.success, CGRect(origin: origin, size: after.size))
     }
 
+    static func focus(_ window: WindowRef) {
+        AXUIElementPerformAction(window.element, kAXRaiseAction as CFString)
+        AXUIElementSetAttributeValue(window.element, kAXMainAttribute as CFString, kCFBooleanTrue)
+        AXUIElementSetAttributeValue(app(window.pid), kAXFrontmostAttribute as CFString, kCFBooleanTrue)
+    }
+
     /// Apps such as Chrome animate each change, and end up in the wrong place, while this attribute is on.
     static func withoutAnimations<T>(_ pid: pid_t, _ body: () -> T) -> T {
         let app = app(pid), key = "AXEnhancedUserInterface"
@@ -123,5 +129,19 @@ enum AX {
         var id: CGWindowID = 0
         guard let getWindow, getWindow(window.element, &id) == .success, id != 0 else { return nil }
         return id
+    }
+}
+
+/// Windows on screen, whichever app they belong to. Reading them needs no permission.
+public enum ScreenWindows {
+    public struct Window: Sendable { public let id: UInt32, pid: pid_t, frame: CGRect }
+
+    public static func window(at point: CGPoint) -> Window? {
+        AX.onScreen().first { $0.frame.contains(point) }.map { Window(id: $0.id, pid: $0.pid, frame: $0.frame) }
+    }
+
+    public static func frame(of id: UInt32) -> CGRect? {
+        let list = CGWindowListCopyWindowInfo(.optionIncludingWindow, id) as? [[CFString: Any]]
+        return (list?.first?[kCGWindowBounds] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) }
     }
 }

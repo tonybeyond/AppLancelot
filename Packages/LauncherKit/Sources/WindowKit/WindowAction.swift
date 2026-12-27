@@ -3,7 +3,7 @@ import CoreGraphics
 /// Everything AppLancelot can do to windows. The catalogue follows the Rectangle app, so that its users find their layouts.
 public struct WindowAction: Hashable, Sendable {
     public enum Group: String, CaseIterable, Sendable {
-        case halves, quarters, thirds, fourths, sixths, eighths, ninths, twelfths, sixteenths, size, move, displays, arrange, tiling
+        case halves, quarters, thirds, fourths, sixths, size, move, displays, arrange, tiling
     }
     public enum Edge: Sendable { case left, right, top, bottom }
     public enum Arrangement: Sendable { case grid, rows, columns, appGrid, cascade, appCascade, mirror }
@@ -24,9 +24,9 @@ public struct WindowAction: Hashable, Sendable {
         /// Displays from left to right, counted from 1.
         case display(Int)
         case arrange(Arrangement)
-        case toggleTiling, toggleFloating
-        /// 1 or -1 place in the tiling order.
-        case swap(Int)
+        case toggleTiling, toggleFloating, toggleSplit
+        /// In the tiling: give the focus to the next window, trade places with it, or go and settle beside it.
+        case focus(Edge), swap(Edge), push(Edge)
     }
 
     /// Stable: it is saved in the usage history.
@@ -104,11 +104,6 @@ public struct WindowAction: Hashable, Sendable {
 
         grid(.sixths, 3, 2, rotates: true)
         grid(.sixths, 6, 1)
-        grid(.eighths, 4, 2, rotates: true)
-        grid(.eighths, 8, 1)
-        grid(.ninths, 3, 3)
-        grid(.twelfths, 4, 3, rotates: true)
-        grid(.sixteenths, 4, 4)
 
         place(.size, "fill", 0, 0, 1, 1)
         place(.size, "almostFill", 0.05, 0.05, 0.9, 0.9)
@@ -149,8 +144,11 @@ public struct WindowAction: Hashable, Sendable {
 
         add(.tiling, "toggleTiling", .toggleTiling)
         add(.tiling, "toggleFloating", .toggleFloating)
-        add(.tiling, "swapNext", .swap(1))
-        add(.tiling, "swapPrevious", .swap(-1))
+        add(.tiling, "toggleSplit", .toggleSplit)
+        let edges = [("Left", Edge.left), ("Right", .right), ("Up", .top), ("Down", .bottom)]
+        for (name, edge) in edges { add(.tiling, "focus\(name)", .focus(edge)) }
+        for (name, edge) in edges { add(.tiling, "swap\(name)", .swap(edge)) }
+        for (name, edge) in edges { add(.tiling, "push\(name)", .push(edge)) }
         return all
     }()
 

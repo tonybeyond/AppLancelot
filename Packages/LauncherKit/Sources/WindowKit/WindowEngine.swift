@@ -27,7 +27,16 @@ public actor WindowEngine {
     private var originals: [WindowRef: (before: CGRect, after: CGRect)] = [:]
 
     // Tiling
-    private var order: [WindowRef] = []
+    private typealias Tree = TileTree<WindowRef>
+    /// One list per screen, with a tree for each Space seen so far: macOS does not name them, so their windows tell which is which.
+    private var trees: [[Tree]] = []
+    /// The tree in use on each screen.
+    private var current: [Int] = []
+    /// Place of each visible window in its tree, even while it is zoomed.
+    private var slots: [WindowRef: CGRect] = [:]
+    /// Windows that fill their screen above the others, for a moment.
+    private var zoomed: Set<WindowRef> = []
+    private var lastLayout: (areas: [CGRect], gap: CGFloat) = ([], 0)
     private var floating: Set<WindowRef> = []
     private var applied: [WindowRef: (target: CGRect, actual: CGRect)] = [:]
     private var minimums: [WindowRef: CGSize] = [:]
@@ -64,22 +73,37 @@ public actor WindowEngine {
         switch action.kind {
         case .toggleTiling: return .nothingToDo // decided by the app, which owns the setting
         case .arrange(let arrangement): return tiling ? .nothingToDo : arrange(arrangement, around: before, pid: pid, apps: apps, areas: areas)
-        case .swap(let step): return tiling ? swap(window, by: step, areas: areas) : .nothingToDo
+        case .focus(let edge): return tiling ? focus(from: window, before, toward: edge) : .nothingToDo
+        case .swap, .push, .toggleSplit: return tiling ? rearrange(window, action.kind) : .nothingToDo
         case .toggleFloating:
             guard tiling else { return .nothingToDo }
             if floating.remove(window) == nil { float(window) }
             return .done
+        case .resize, .place(CGRect(x: 0, y: 0, width: 1, height: 1), _):
+            // On a tiled window these act on the tiling itself.
+            if tiling, isTiled(window) { return rearrange(window, action.kind) }
+            return placeAlone(window, action, before, areas)
         case .restore:
             guard let original = originals.removeValue(forKey: window), let i = Geometry.screenIndex(of: original.before, in: areas) else { return .nothingToDo }
-            if order.contains(window) { float(window) }
+            if isTiled(window) { float(window) }
             return place(window, at: original.before, inside: areas[i], from: nil)
-        default:
-            guard let (target, area) = Geometry.target(for: action, window: before, areas: areas) else { return .nothingToDo }
-            // Placing a tiled window by hand takes it out of the tiling. Sent to another display, it joins the tiling there.
-            let changesDisplay = if case .displayStep = action.kind { true } else if case .display = action.kind { true } else { false }
-            if !changesDisplay, order.contains(window) { float(window) }
-            return place(window, at: target, inside: area, from: before)
+        default: return placeAlone(window, action, before, areas)
         }
+    }
+
+    private func placeAlone(_ window: WindowRef, _ action: WindowAction, _ before: CGRect, _ areas: [CGRect]) -> WindowOutcome {
+        guard let (target, area) = Geometry.target(for: action, window: before, areas: areas) else { return .nothingToDo }
+        // Placing a tiled window by hand takes it out of the tiling. Sent to another display, it joins the tiling there.
+        let changesDisplay = if case .displayStep = action.kind { true } else if case .display = action.kind { true } else { false }
+        if isTiled(window) { changesDisplay ? untile(window) : float(window) }
+        return place(window, at: target, inside: area, from: before)
+    }
+
+    /// Puts a window dropped on the custom grid in its zone, and takes it out of the tiling.
+    public func place(windowID: UInt32, pid: pid_t, at target: CGRect, inside area: CGRect, original: CGRect) -> WindowOutcome {
+        guard let window = AX.windows(pid).first(where: { AX.windowID($0) == windowID }) ?? AX.focusedWindow(pid).1 else { return .nothingToDo }
+        if events != nil { float(window) }
+        return place(window, at: target, inside: area, from: original)
     }
 
     private func place(_ window: WindowRef, at target: CGRect, inside area: CGRect, from before: CGRect?) -> WindowOutcome {
@@ -179,7 +203,8 @@ public actor WindowEngine {
         for (_, observer) in observers { CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes) }
         observers = [:]
         watched = []
-        order = []
+        (trees, current, slots) = ([], [], [:])
+        zoomed = []
         floating = []
         applied = [:]
         minimums = [:]
@@ -192,42 +217,189 @@ public actor WindowEngine {
     }
 
     /// Puts every tiled window in its place, and touches nothing when they already are. Returns the number of tiled windows.
-    @discardableResult public func layout(apps: [ManagedApp], areas: [CGRect], gap: CGFloat, frontPID: pid_t?) -> Int {
-        guard events != nil else { return 0 }
+    /// `dragged` tells that the user has just moved or resized something with the mouse.
+    @discardableResult public func layout(apps: [ManagedApp], areas: [CGRect], gap: CGFloat, frontPID: pid_t?, dragged: Bool = false) -> Int {
+        guard events != nil, !areas.isEmpty else { return 0 }
         let tiled = apps.filter { $0.tiles && isAllowed($0) }
         watch(tiled.map(\.pid))
+        // Read before the new window is noted: it opens beside the one that had the focus until now.
+        let anchor = focusHistory.first(where: isTiled)
         if let frontPID, tiled.contains(where: { $0.pid == frontPID }), let window = AX.focusedWindow(frontPID).1 { noteFocus(window) }
 
         let found = visibleWindows(of: tiled.map(\.pid)).filter { $0.resizable && !floating.contains($0.window) }
-        let frames = Dictionary(found.map { ($0.window, $0.frame) }, uniquingKeysWith: { $1 })
-        reconcileOrder(with: found, tiledPIDs: Set(tiled.map(\.pid)))
-        swapDropped(frames)
+        var frames = Dictionary(found.map { ($0.window, $0.frame) }, uniquingKeysWith: { $1 })
         watchDestruction(of: found.map(\.window))
+        for (window, frame) in frames { forgetWrongMinimum(window, frame.size) }
+        if areas.count != trees.count || (lastLayout.areas.count == areas.count && lastLayout.areas != areas) { followScreens(areas) }
+        lastLayout = (areas, gap)
+        chooseTrees(frames, areas, tiledPIDs: Set(tiled.map(\.pid)))
+        if dragged { followDrag(frames, areas) }
+        for w in found.sorted(by: { ($0.frame.minX, $0.frame.minY) < ($1.frame.minX, $1.frame.minY) }).map(\.window) where !isTiled(w) {
+            guard let screen = Geometry.screenIndex(of: frames[w]!, in: areas) else { continue }
+            let last = trees[screen][current[screen]].ids.last
+            if !trees[screen][current[screen]].insert(w, near: anchor.flatMap { trees[screen][current[screen]].contains($0) ? $0 : nil } ?? last, in: space(screen)) { float(w) }
+        }
 
-        var current = frames
         // Further passes only when windows turned out to refuse the size of their place.
-        for _ in 0..<4 {
+        for _ in 0..<5 {
+            slots = [:]
             var moves: [(window: WindowRef, target: CGRect, area: CGRect)] = []
             for (screen, area) in areas.enumerated() {
-                let windows = order.filter { w in frames[w].map { Geometry.screenIndex(of: $0, in: areas) == screen } ?? false }
-                let slots = Geometry.dwindle(minimums: windows.map { minimums[$0] ?? .zero }, in: area, gap: gap)
-                for (window, slot) in zip(windows, slots) where needsMove(window, from: current[window]!, to: slot) { moves.append((window, slot, area)) }
+                for w in trees[screen][current[screen]].settle(in: space(screen)) { float(w) }
+                for (window, slot) in trees[screen][current[screen]].frames(in: space(screen)) {
+                    slots[window] = slot
+                    let target = zoomed.contains(window) ? area.insetBy(dx: gap, dy: gap) : slot
+                    if let frame = frames[window], needsMove(window, from: frame, to: target) { moves.append((window, target, area)) }
+                }
             }
-            moves.removeAll { isFighting($0.window) }
+            // Only a window that left the place it was given counts, not one that is given another.
+            moves.removeAll { applied[$0.window]?.target == $0.target && isFighting($0.window) }
             guard !moves.isEmpty else { break }
             let actual = move(moves)
             var learned = false
             for m in moves {
                 guard let frame = actual[m.window] else { continue }
-                remember(m.window, before: current[m.window]!, after: frame)
-                current[m.window] = frame
+                remember(m.window, before: frames[m.window]!, after: frame)
+                frames[m.window] = frame
                 applied[m.window] = (m.target, frame)
                 if learnMinimum(m.window, asked: m.target.size, got: frame.size) { learned = true }
             }
             guard learned else { break }
         }
-        return found.count
+        return trees.indices.reduce(0) { $0 + trees[$1][current[$1]].ids.count }
     }
+
+    private func space(_ screen: Int) -> Tree.Space { Tree.Space(lastLayout.areas[screen], gap: lastLayout.gap, minimums: minimums) }
+
+    /// The screen whose visible tree holds the window.
+    private func screen(of window: WindowRef) -> Int? { trees.indices.first { trees[$0][current[$0]].contains(window) } }
+    private func isTiled(_ window: WindowRef) -> Bool { screen(of: window) != nil }
+
+    /// Screens came, went or changed size. The trees keep their shape; those of a missing screen are dropped and their windows placed again.
+    private func followScreens(_ areas: [CGRect]) {
+        applied = [:]
+        minimums = [:]
+        guard areas.count != trees.count else { return }
+        trees = areas.indices.map { trees.indices.contains($0) ? trees[$0] : [Tree()] }
+        current = areas.indices.map { current.indices.contains($0) ? current[$0] : 0 }
+    }
+
+    /// Finds the trees of the Spaces now on screen, and removes the windows that are gone.
+    private func chooseTrees(_ frames: [WindowRef: CGRect], _ areas: [CGRect], tiledPIDs: Set<pid_t>) {
+        for screen in trees.indices {
+            func seen(_ tree: Tree) -> Int { tree.ids.count { frames[$0] != nil } }
+            let active = trees[screen][current[screen]]
+            if active.root != nil, seen(active) == 0 {
+                // Another Space, or everything here is closed or hidden.
+                let best = trees[screen].indices.max { seen(trees[screen][$0]) < seen(trees[screen][$1]) }!
+                if seen(trees[screen][best]) > 0 {
+                    current[screen] = best
+                } else if let empty = trees[screen].firstIndex(where: { $0.root == nil }) {
+                    current[screen] = empty
+                } else {
+                    trees[screen].append(Tree())
+                    current[screen] = trees[screen].count - 1
+                }
+                // Trees of closed windows are not kept.
+                for i in trees[screen].indices where i != current[screen] {
+                    for w in trees[screen][i].ids where !tiledPIDs.contains(w.pid) || AX.read(w.element, kAXRoleAttribute).0 == .invalidUIElement { forget(w) }
+                }
+            } else {
+                // Minimized, hidden or closed: the others take the space.
+                for w in active.ids where frames[w] == nil {
+                    trees[screen][current[screen]].remove(w)
+                    applied[w] = nil
+                    zoomed.remove(w)
+                    if AX.read(w.element, kAXRoleAttribute).0 == .invalidUIElement { forget(w) }
+                }
+            }
+        }
+        // A window is in one tree only: the one of the Space where it is now.
+        for w in frames.keys {
+            let home = screen(of: w)
+            for s in trees.indices { for i in trees[s].indices where !(s == home && i == current[s]) && trees[s][i].contains(w) { trees[s][i].remove(w) } }
+        }
+        floating = floating.filter { AX.read($0.element, kAXRoleAttribute).0 != .invalidUIElement }
+    }
+
+    /// Dropped on another window, a window trades places with it. Resized, it moves the splits around it.
+    private func followDrag(_ frames: [WindowRef: CGRect], _ areas: [CGRect]) {
+        for (window, frame) in frames {
+            guard let last = applied[window]?.actual, !Geometry.same(last, frame), let home = screen(of: window) else { continue }
+            if abs(last.width - frame.width) <= 2, abs(last.height - frame.height) <= 2 {
+                let center = CGPoint(x: frame.midX, y: frame.midY)
+                if let other = slots.first(where: { $0.key != window && $0.value.contains(center) && $0.value != slots[window] })?.key {
+                    exchange(window, other)
+                } else if let there = Geometry.screenIndex(of: frame, in: areas), there != home {
+                    untile(window)
+                }
+            } else {
+                let s = space(home)
+                for (edge, delta) in [(WindowAction.Edge.left, frame.minX - last.minX), (.right, frame.maxX - last.maxX), (.top, frame.minY - last.minY), (.bottom, frame.maxY - last.maxY)] where abs(delta) > 2 {
+                    trees[home][current[home]].moveEdge(edge, of: window, by: delta, in: s)
+                }
+                applied[window] = nil
+            }
+        }
+    }
+
+    /// Trades the places of two windows, on the same screen or not.
+    private func exchange(_ a: WindowRef, _ b: WindowRef) {
+        guard let sa = screen(of: a), let sb = screen(of: b) else { return }
+        if sa == sb { return trees[sa][current[sa]].swap(a, b) }
+        let (atA, atB) = (trees[sa][current[sa]].stack(of: a), trees[sb][current[sb]].stack(of: b))
+        trees[sa][current[sa]].replaceStack(of: a, with: atB)
+        trees[sb][current[sb]].replaceStack(of: b, with: atA)
+    }
+
+    // MARK: From the keyboard
+
+    private func focus(from window: WindowRef, _ frame: CGRect, toward edge: WindowAction.Edge) -> WindowOutcome {
+        // From a floating window, its own frame is the starting point.
+        guard let next = Tree.neighbour(of: window, toward: edge, in: slots.merging([window: slots[window] ?? frame]) { $1 }) else { return .nothingToDo }
+        // Of several windows in the same place, the one used last.
+        let stack = screen(of: next).map { trees[$0][current[$0]].stack(of: next) } ?? [next]
+        let target = focusHistory.first(where: stack.contains) ?? next
+        AX.focus(target)
+        noteFocus(target)
+        return .done
+    }
+
+    private func rearrange(_ window: WindowRef, _ kind: WindowAction.Kind) -> WindowOutcome {
+        guard let home = screen(of: window) else { return .nothingToDo }
+        let s = space(home), step = Geometry.resizeStep * 2
+        var changed = false
+        switch kind {
+        case .place:
+            if zoomed.remove(window) == nil { zoomed.insert(window) }
+            return .done
+        case .resize(let width, let height):
+            changed = trees[home][current[home]].resize(window, width: Double(width) * step, height: Double(height) * step, in: s)
+        case .toggleSplit:
+            changed = trees[home][current[home]].toggleSplit(of: window, in: s)
+        case .swap(let edge):
+            if let other = Tree.neighbour(of: window, toward: edge, in: slots) {
+                exchange(window, other)
+                changed = true
+            }
+        case .push(let edge):
+            changed = trees[home][current[home]].move(window, toward: edge, in: s) || pushToNextScreen(window, from: home, toward: edge)
+        default: break
+        }
+        if changed { zoomed.remove(window) }
+        return changed ? .done : .nothingToDo
+    }
+
+    private func pushToNextScreen(_ window: WindowRef, from home: Int, toward edge: WindowAction.Edge) -> Bool {
+        let areas = Dictionary(uniqueKeysWithValues: lastLayout.areas.enumerated().map { ($0, $1) })
+        guard let there = TileTree<Int>.neighbour(of: home, toward: edge, in: areas) else { return false }
+        let beside = Tree.neighbour(of: window, toward: edge, in: slots).flatMap { trees[there][current[there]].contains($0) ? $0 : nil }
+        guard trees[there][current[there]].insert(window, near: beside, in: space(there)) else { return false }
+        trees[home][current[home]].remove(window)
+        return true
+    }
+
+    // MARK: Bookkeeping
 
     private func needsMove(_ window: WindowRef, from frame: CGRect, to slot: CGRect) -> Bool {
         if Geometry.same(frame, slot) {
@@ -259,26 +431,23 @@ public actor WindowEngine {
         return true
     }
 
-    private func reconcileOrder(with found: [Found], tiledPIDs: Set<pid_t>) {
-        let visible = Set(found.map(\.window))
-        // Windows of another Space, hidden or minimized keep their place in the order; closed ones do not.
-        for window in order where !visible.contains(window) {
-            if !tiledPIDs.contains(window.pid) || AX.read(window.element, kAXRoleAttribute).0 == .invalidUIElement { forget(window) }
-        }
-        floating = floating.filter { AX.read($0.element, kAXRoleAttribute).0 != .invalidUIElement }
-        let known = Set(order)
-        let new = found.filter { !known.contains($0.window) }.sorted { ($0.frame.minX, $0.frame.minY) < ($1.frame.minX, $1.frame.minY) }.map(\.window)
-        // Like Hyprland, a new window opens next to the one that had the focus.
-        if let anchor = focusHistory.first(where: { known.contains($0) }), let i = order.firstIndex(of: anchor) {
-            order.insert(contentsOf: new, at: i + 1)
-        } else {
-            order += new
-        }
+    /// An app that was slow to answer looked as if it refused the size.
+    private func forgetWrongMinimum(_ window: WindowRef, _ size: CGSize) {
+        guard var minimum = minimums[window] else { return }
+        if size.width < minimum.width - 2 { minimum.width = 0 }
+        if size.height < minimum.height - 2 { minimum.height = 0 }
+        minimums[window] = minimum
+    }
+
+    private func untile(_ window: WindowRef) {
+        for s in trees.indices { for i in trees[s].indices { trees[s][i].remove(window) } }
+        applied[window] = nil
+        slots[window] = nil
+        zoomed.remove(window)
     }
 
     private func forget(_ window: WindowRef) {
-        order.removeAll { $0 == window }
-        applied[window] = nil
+        untile(window)
         minimums[window] = nil
         corrections[window] = nil
         originals[window] = nil
@@ -287,34 +456,8 @@ public actor WindowEngine {
     }
 
     private func float(_ window: WindowRef) {
-        order.removeAll { $0 == window }
-        applied[window] = nil
+        untile(window)
         floating.insert(window)
-    }
-
-    /// A window dragged onto the place of another one trades places with it.
-    private func swapDropped(_ frames: [WindowRef: CGRect]) {
-        for (window, frame) in frames {
-            guard let last = applied[window], abs(last.actual.width - frame.width) <= 2, abs(last.actual.height - frame.height) <= 2,
-                  hypot(frame.minX - last.actual.minX, frame.minY - last.actual.minY) > 20 else { continue }
-            let center = CGPoint(x: frame.midX, y: frame.midY)
-            guard let other = order.first(where: { $0 != window && frames[$0] != nil && applied[$0]?.target.contains(center) == true }),
-                  let a = order.firstIndex(of: window), let b = order.firstIndex(of: other) else { continue }
-            order.swapAt(a, b)
-            return // one drag at a time
-        }
-    }
-
-    private func swap(_ window: WindowRef, by step: Int, areas: [CGRect]) -> WindowOutcome {
-        guard let slot = applied[window]?.target, let screen = Geometry.screenIndex(of: slot, in: areas) else { return .nothingToDo }
-        let onScreen = Set(AX.onScreen().map(\.id))
-        let neighbours = order.filter { w in
-            applied[w].map { Geometry.screenIndex(of: $0.target, in: areas) == screen } == true && AX.windowID(w).map { onScreen.contains($0) } != false
-        }
-        guard neighbours.count > 1, let i = neighbours.firstIndex(of: window) else { return .nothingToDo }
-        let other = neighbours[(i + step + neighbours.count) % neighbours.count]
-        order.swapAt(order.firstIndex(of: window)!, order.firstIndex(of: other)!)
-        return .done
     }
 
     // MARK: Watching

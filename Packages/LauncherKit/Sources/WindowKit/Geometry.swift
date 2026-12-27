@@ -79,7 +79,7 @@ public enum Geometry {
             guard number <= areas.count else { return nil }
             let destination = leftToRight(areas)[number - 1]
             return destination == area ? nil : sent(w, from: area, to: destination)
-        case .place, .cell, .restore, .fullScreen, .arrange, .toggleTiling, .toggleFloating, .swap:
+        case .place, .cell, .restore, .fullScreen, .arrange, .toggleTiling, .toggleFloating, .toggleSplit, .focus, .swap, .push:
             return nil
         }
         return (kept(f, inside: area), area)
@@ -111,7 +111,7 @@ public enum Geometry {
     private static func isTooSmall(_ f: CGRect, in area: CGRect) -> Bool { f.width < area.width / 8 || f.height < area.height / 8 }
 
     /// Rounds the edges, not the sizes, so that neighbouring windows touch without a gap or an overlap.
-    static func place(_ u: CGRect, in area: CGRect) -> CGRect {
+    public static func place(_ u: CGRect, in area: CGRect) -> CGRect {
         let x0 = (area.minX + u.minX * area.width).rounded(), x1 = (area.minX + u.maxX * area.width).rounded()
         let y0 = (area.minY + u.minY * area.height).rounded(), y1 = (area.minY + u.maxY * area.height).rounded()
         return CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0)
@@ -182,34 +182,5 @@ public enum Geometry {
             defer { start += length / total }
             return place(rows ? CGRect(x: 0, y: start, width: 1, height: length / total) : CGRect(x: start, y: 0, width: length / total, height: 1), in: area)
         }
-    }
-
-    /// Hyprland's "dwindle": each window takes half of the space left, cut along its longer side.
-    /// The other side is cut instead when only that one respects the minimums.
-    /// `minimums` are the sizes the windows are known to refuse to go below.
-    static func dwindle(minimums: [CGSize], in area: CGRect, gap: CGFloat) -> [CGRect] {
-        var rest = area.insetBy(dx: gap, dy: gap), frames: [CGRect] = []
-        for (i, minimum) in minimums.enumerated() {
-            let others = minimums[(i + 1)...]
-            guard !others.isEmpty else { frames.append(rest); break }
-            func share(_ total: CGFloat, _ own: CGFloat, _ next: CGFloat) -> CGFloat {
-                let free = total - gap
-                // A minimum is honoured as long as the other side keeps its own.
-                return max(min(max((free / 2).rounded(), own), free - next), min(own, (free / 2).rounded()))
-            }
-            let other = CGSize(width: others.map(\.width).max()!, height: others.map(\.height).max()!)
-            let sideBySide = minimum.width + gap + other.width <= rest.width && max(minimum.height, other.height) <= rest.height
-            let stacked = minimum.height + gap + other.height <= rest.height && max(minimum.width, other.width) <= rest.width
-            if sideBySide == stacked ? rest.width >= rest.height : sideBySide {
-                let w = share(rest.width, minimum.width, other.width)
-                frames.append(CGRect(x: rest.minX, y: rest.minY, width: w, height: rest.height))
-                rest = CGRect(x: rest.minX + w + gap, y: rest.minY, width: rest.width - w - gap, height: rest.height)
-            } else {
-                let h = share(rest.height, minimum.height, other.height)
-                frames.append(CGRect(x: rest.minX, y: rest.minY, width: rest.width, height: h))
-                rest = CGRect(x: rest.minX, y: rest.minY + h + gap, width: rest.width, height: rest.height - h - gap)
-            }
-        }
-        return frames
     }
 }

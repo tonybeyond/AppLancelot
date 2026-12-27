@@ -382,46 +382,6 @@
         }
       }
     },
-    "Eighths" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Huitièmes"
-          }
-        }
-      }
-    },
-    "Ninths" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Neuvièmes"
-          }
-        }
-      }
-    },
-    "Twelfths" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Douzièmes"
-          }
-        }
-      }
-    },
-    "Sixteenths" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Seizièmes"
-          }
-        }
-      }
-    },
     "Size" : {
       "localizations" : {
         "fr" : {
@@ -972,26 +932,6 @@
         }
       }
     },
-    "Swap with Next Window" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Échanger avec la fenêtre suivante"
-          }
-        }
-      }
-    },
-    "Swap with Previous Window" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Échanger avec la fenêtre précédente"
-          }
-        }
-      }
-    },
     "Display %lld" : {
       "localizations" : {
         "fr" : {
@@ -1018,46 +958,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sixième"
-          }
-        }
-      }
-    },
-    "Eighth" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Huitième"
-          }
-        }
-      }
-    },
-    "Ninth" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Neuvième"
-          }
-        }
-      }
-    },
-    "Twelfth" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Douzième"
-          }
-        }
-      }
-    },
-    "Sixteenth" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Seizième"
           }
         }
       }
@@ -1138,6 +1038,356 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pas encore autorisée"
+          }
+        }
+      }
+    },
+    "Turn the Split" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tourner la découpe"
+          }
+        }
+      }
+    },
+    "Focus Left" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aller à gauche"
+          }
+        }
+      }
+    },
+    "Focus Right" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aller à droite"
+          }
+        }
+      }
+    },
+    "Focus Up" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aller en haut"
+          }
+        }
+      }
+    },
+    "Focus Down" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aller en bas"
+          }
+        }
+      }
+    },
+    "Swap Left" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Échanger avec la gauche"
+          }
+        }
+      }
+    },
+    "Swap Right" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Échanger avec la droite"
+          }
+        }
+      }
+    },
+    "Swap Up" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Échanger avec le haut"
+          }
+        }
+      }
+    },
+    "Swap Down" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Échanger avec le bas"
+          }
+        }
+      }
+    },
+    "Send Left" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyer à gauche"
+          }
+        }
+      }
+    },
+    "Send Right" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyer à droite"
+          }
+        }
+      }
+    },
+    "Send Up" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyer en haut"
+          }
+        }
+      }
+    },
+    "Send Down" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyer en bas"
+          }
+        }
+      }
+    },
+    "fn (Globe)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fn (Globe)"
+          }
+        }
+      }
+    },
+    "⇧ Shift" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⇧ Majuscule"
+          }
+        }
+      }
+    },
+    "⌃ Control" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌃ Contrôle"
+          }
+        }
+      }
+    },
+    "⌥ Option" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌥ Option"
+          }
+        }
+      }
+    },
+    "⌘ Command" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌘ Commande"
+          }
+        }
+      }
+    },
+    "Two Columns" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deux colonnes"
+          }
+        }
+      }
+    },
+    "Three Columns" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trois colonnes"
+          }
+        }
+      }
+    },
+    "Wide Center" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Centre large"
+          }
+        }
+      }
+    },
+    "2 × 2 Grid" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grille 2 × 2"
+          }
+        }
+      }
+    },
+    "3 × 2 Grid" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grille 3 × 2"
+          }
+        }
+      }
+    },
+    "Main and Side" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Principale et côté"
+          }
+        }
+      }
+    },
+    "One Zone" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une seule zone"
+          }
+        }
+      }
+    },
+    "Custom Grid" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grille personnalisée"
+          }
+        }
+      }
+    },
+    "Click to split. Hold ⇧ for a horizontal line. Drag a line to move it. Drag from one zone to another to join them." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cliquez pour couper. Maintenez ⇧ pour une ligne horizontale. Glissez une ligne pour la déplacer. Glissez d’une zone à l’autre pour les réunir."
+          }
+        }
+      }
+    },
+    "Templates" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modèles"
+          }
+        }
+      }
+    },
+    "Undo" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annuler l’action"
+          }
+        }
+      }
+    },
+    "Cancel" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fermer sans enregistrer"
+          }
+        }
+      }
+    },
+    "Save" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer"
+          }
+        }
+      }
+    },
+    "Show Grid While Dragging a Window" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher la grille en déplaçant une fenêtre"
+          }
+        }
+      }
+    },
+    "Edit Grid…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier la grille…"
+          }
+        }
+      }
+    },
+    "Edit Grid of %@…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier la grille de %@…"
+          }
+        }
+      }
+    },
+    "Key to Hold" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Touche à maintenir"
           }
         }
       }
