@@ -2,13 +2,13 @@ import AppKit
 import LauncherKit
 import WindowKit
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let library: AppLibrary
     private lazy var launcher = LauncherController(library: library)
     private let hotKeys = HotKeys()
     private lazy var windows = WindowController(hotKeys: hotKeys)
     private static let launcherHotKeyID: UInt32 = 1
-    private var statusItem: NSStatusItem?
+    private(set) var statusItem: NSStatusItem?
 
     override init() {
         #if DEBUG

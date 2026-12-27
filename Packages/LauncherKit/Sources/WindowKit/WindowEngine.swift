@@ -50,7 +50,7 @@ public actor WindowEngine {
     private let isAllowed: @Sendable (ManagedApp) -> Bool
 
     /// Only the test bench, which moves its own windows, replaces the check and the queue.
-    public init(queue: DispatchSerialQueue = DispatchSerialQueue(label: "com.cardolabs.applancelot.windows", qos: .userInteractive),
+    public init(queue: DispatchSerialQueue = DispatchSerialQueue(label: "AppLancelot.windows", qos: .userInteractive),
                 isAllowed: @escaping @Sendable (ManagedApp) -> Bool = { WindowAccess.isAllowed(bundleID: $0.bundleID) }) {
         self.queue = queue
         self.isAllowed = isAllowed

@@ -1,6 +1,6 @@
 name: AppLancelot
 options:
-  bundleIdPrefix: com.cardolabs
+  bundleIdPrefix: com.example
   deploymentTarget:
     macOS: "27.0"
   createIntermediateGroups: true
@@ -13,9 +13,9 @@ settings:
     SWIFT_VERSION: "6.0"
     SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
     SWIFT_APPROACHABLE_CONCURRENCY: YES
-    MARKETING_VERSION: "0.4.2"
-    CURRENT_PROJECT_VERSION: "6"
-    DEVELOPMENT_TEAM: B44N2NEE65
+    MARKETING_VERSION: "0.5"
+    CURRENT_PROJECT_VERSION: "8"
+    DEVELOPMENT_TEAM: ""
     CODE_SIGN_STYLE: Automatic
     ENABLE_HARDENED_RUNTIME: YES
     ENABLE_USER_SCRIPT_SANDBOXING: YES
@@ -49,7 +49,7 @@ targets:
     settings:
       base:
         PRODUCT_NAME: AppLancelot
-        PRODUCT_BUNDLE_IDENTIFIER: com.cardolabs.applancelot
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.applancelot
 schemes:
   AppLancelot:
     build:
