@@ -42,6 +42,14 @@ public struct ZoneGrid: Equatable, Sendable {
 
     public func union(_ indices: [Int]) -> CGRect { indices.map { zones[$0] }.reduce(CGRect.null) { $0.union($1) } }
 
+    /// Where a window goes in a zone, or in several joined ones: a whole gap along the sides of the screen, and half of one on each side of a line.
+    public static func frame(of zone: CGRect, in area: CGRect, gap: CGFloat) -> CGRect {
+        let r = Geometry.place(zone, in: area), before = (gap / 2).rounded(.down), after = gap - before
+        let left = zone.minX < tolerance ? gap : after, top = zone.minY < tolerance ? gap : after
+        let right = zone.maxX > 1 - tolerance ? gap : before, bottom = zone.maxY > 1 - tolerance ? gap : before
+        return CGRect(x: r.minX + left, y: r.minY + top, width: r.width - left - right, height: r.height - top - bottom)
+    }
+
     // MARK: Editing
 
     /// `vertical` cuts with a vertical line, at `position` on the screen.

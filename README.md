@@ -50,7 +50,7 @@ Choose Custom Grid > Edit Grid in the menu bar. Start from a template or from th
 - drag a line to move it;
 - drag from one zone to another to join them.
 
-Then drag any window with fn held down. The zones appear, and the window takes the one where you drop it. Near the line between two zones, it takes both. The key can be changed in the menu.
+Then drag any window with fn held down. The zones appear, and the window takes the one where you drop it. Near the line between two zones, it takes both. The key and the gap between windows can be changed in the menu; the gap is the same as for tiling.
 
 ## Build
 

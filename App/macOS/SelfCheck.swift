@@ -121,7 +121,7 @@ enum SelfCheck {
         defer { defaults.removePersistentDomain(forName: name) }
         let store = ZoneStore(defaults: defaults), screen = NSScreen.main!
         var closed = 0
-        let editor = ZoneEditor(screen: screen, store: store) { closed += 1 }
+        let editor = ZoneEditor(screen: screen, store: store, gap: 8) { closed += 1 }
         editor.show()
         try? await Task.sleep(for: .milliseconds(150))
         let view = editor.view
@@ -189,7 +189,7 @@ enum SelfCheck {
         check("releasing the key hides it", !snapper.isShowing, "")
         snapper.handle(isUp: false, keyDown: true, at: far)
         snapper.handle(isUp: true, keyDown: true, at: far)
-        let expected = Geometry.place(store.grid(for: screen).zones[0], in: screen.area)
+        let expected = ZoneGrid.frame(of: store.grid(for: screen).zones[0], in: screen.area, gap: 8)
         check("dropping gives the zone", dropped?.target == expected && dropped?.window.id == UInt32(window.windowNumber) && !snapper.isShowing, "\(String(describing: dropped?.target)) \(expected)")
         window.orderOut(nil)
     }

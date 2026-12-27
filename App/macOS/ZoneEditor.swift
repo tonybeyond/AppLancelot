@@ -25,7 +25,7 @@ final class ZoneEditor: NSObject, NSWindowDelegate {
         ]
     }()
 
-    init(screen: NSScreen, store: ZoneStore, onClose: @escaping () -> Void) {
+    init(screen: NSScreen, store: ZoneStore, gap: Double, onClose: @escaping () -> Void) {
         (self.screen, self.store, self.onClose) = (screen, store, onClose)
         window = EditorWindow(contentRect: screen.visibleFrame, styleMask: .borderless, backing: .buffered, defer: false)
         super.init()
@@ -38,6 +38,7 @@ final class ZoneEditor: NSObject, NSWindowDelegate {
         window.animationBehavior = .none
         window.title = String(localized: "Custom Grid")
         view.grid = store.grid(for: screen)
+        view.gap = gap
         view.onChange = { [weak self] in self?.undoButton.isEnabled = self?.view.canUndo ?? false }
         view.onCancel = { [weak self] in self?.close() }
         view.onSave = { [weak self] in self?.save() }

@@ -139,7 +139,7 @@ final class WindowController {
 
     func editGrid(on screen: NSScreen) {
         guard editor == nil else { return }
-        editor = ZoneEditor(screen: screen, store: zones.store) { [weak self] in self?.editor = nil }
+        editor = ZoneEditor(screen: screen, store: zones.store, gap: zones.gap) { [weak self] in self?.editor = nil }
         editor?.show()
     }
 

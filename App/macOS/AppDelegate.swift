@@ -121,14 +121,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         }
         menu.addItem(.separator())
-        let gaps = NSMenu()
-        for gap in WindowController.gaps {
-            let item = gaps.addItem(withTitle: gap == 0 ? String(localized: "None") : String(localized: "\(gap) points"), action: #selector(chooseGap), keyEquivalent: "")
-            item.target = self
-            item.tag = gap
-            item.state = gap == windows.gap ? .on : .off
-        }
-        menu.addItem(withTitle: String(localized: "Gaps"), action: nil, keyEquivalent: "").submenu = gaps
+        menu.addItem(withTitle: String(localized: "Gaps"), action: nil, keyEquivalent: "").submenu = makeGapsMenu()
         menu.addItem(.separator())
         menu.addItem(.sectionHeader(title: String(localized: "Tiled Apps")))
         let apps = WindowController.regularApps.sorted { ($0.localizedName ?? "").localizedStandardCompare($1.localizedName ?? "") == .orderedAscending }
@@ -142,6 +135,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return menu
     }
 
+    /// One setting for the tiling and the custom grid.
+    private func makeGapsMenu() -> NSMenu {
+        let gaps = NSMenu()
+        for gap in WindowController.gaps {
+            let item = gaps.addItem(withTitle: gap == 0 ? String(localized: "None") : String(localized: "\(gap) points"), action: #selector(chooseGap), keyEquivalent: "")
+            item.target = self
+            item.tag = gap
+            item.state = gap == windows.gap ? .on : .off
+        }
+        return gaps
+    }
+
     private func makeGridMenu() -> NSMenu {
         let menu = NSMenu()
         let toggle = menu.addItem(withTitle: String(localized: "Show Grid While Dragging a Window"), action: #selector(toggleGrid), keyEquivalent: "")
@@ -153,6 +158,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             item.target = self
             item.representedObject = screen
         }
+        menu.addItem(withTitle: String(localized: "Gaps"), action: nil, keyEquivalent: "").submenu = makeGapsMenu()
         menu.addItem(.separator())
         menu.addItem(.sectionHeader(title: String(localized: "Key to Hold")))
         for key in ZoneSnapper.Key.allCases {

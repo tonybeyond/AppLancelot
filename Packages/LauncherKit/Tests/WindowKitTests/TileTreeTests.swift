@@ -194,6 +194,14 @@ private func overlapping(_ frames: [Int: CGRect]) -> Int {
         check(thirds.target(at: CGPoint(x: 0.26, y: 0.5), reach: reach) == [0, 1])
         check(thirds.union([0, 1]) == CGRect(x: 0, y: 0, width: 0.75, height: 1))
     }
+    @Test(arguments: [0.0, 5, 8, 24]) func gaps(gap: Double) {
+        let area = CGRect(x: 0, y: 39, width: 1800, height: 1094)
+        let f = thirds.zones.map { ZoneGrid.frame(of: $0, in: area, gap: gap) }
+        check(f[0].minX == gap && f[0].minY == 39 + gap && f[2].maxX == 1800 - gap && f[2].maxY == 1133 - gap)
+        check(f[1].minX - f[0].maxX == gap && f[2].minX - f[1].maxX == gap)
+        let joined = ZoneGrid.frame(of: thirds.union([0, 1]), in: area, gap: gap)
+        check(joined.minX == f[0].minX && joined.maxX == f[1].maxX)
+    }
     @Test func saving() {
         check(ZoneGrid(saved: thirds.saved) == thirds)
         check(ZoneGrid(saved: [[0, 0, 0.5, 1]]) == nil)

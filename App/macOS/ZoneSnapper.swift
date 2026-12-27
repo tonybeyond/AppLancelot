@@ -65,7 +65,7 @@ final class ZoneSnapper {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        defaults.register(defaults: ["zones": true])
+        defaults.register(defaults: ["zones": true, "tilingGap": 8])
     }
 
     var isEnabled: Bool {
@@ -79,6 +79,9 @@ final class ZoneSnapper {
         get { defaults.string(forKey: "zoneKey").flatMap(Key.init) ?? .function }
         set { defaults.set(newValue.rawValue, forKey: "zoneKey") }
     }
+
+    /// The same gap as the tiling.
+    var gap: Double { defaults.double(forKey: "tilingGap") }
 
     func start() {
         if let monitor { NSEvent.removeMonitor(monitor) }
@@ -95,7 +98,7 @@ final class ZoneSnapper {
         if isUp {
             if isShowing, keyDown, let candidate, let selection, !selection.zones.isEmpty {
                 let area = selection.screen.area
-                onDrop(Drop(window: candidate, target: Geometry.place(store.grid(for: selection.screen).union(selection.zones), in: area), area: area))
+                onDrop(Drop(window: candidate, target: ZoneGrid.frame(of: store.grid(for: selection.screen).union(selection.zones), in: area, gap: gap), area: area))
             }
             hide()
             candidate = nil
@@ -120,7 +123,7 @@ final class ZoneSnapper {
             guard let id = screen.displayID else { continue }
             let overlay = overlays[id] ?? ZoneOverlay()
             overlays[id] = overlay
-            overlay.show(store.grid(for: screen), on: screen)
+            overlay.show(store.grid(for: screen), gap: gap, on: screen)
         }
     }
 
@@ -160,9 +163,10 @@ final class ZoneOverlay: NSPanel {
         contentView = view
     }
 
-    func show(_ grid: ZoneGrid, on screen: NSScreen) {
+    func show(_ grid: ZoneGrid, gap: Double, on screen: NSScreen) {
         setFrame(screen.visibleFrame, display: false)
         view.grid = grid
+        view.gap = gap
         view.highlighted = []
         orderFrontRegardless()
     }
@@ -171,15 +175,17 @@ final class ZoneOverlay: NSPanel {
 /// Draws the zones of a grid. The editor adds the mouse to it.
 class ZoneView: NSView {
     var grid = ZoneStore.standard { didSet { needsDisplay = true } }
+    var gap = 8.0 { didSet { if gap != oldValue { needsDisplay = true } } }
     var highlighted: Set<Int> = [] { didSet { if highlighted != oldValue { needsDisplay = true } } }
     var zoneOpacity: Double { 0.18 }
     override var isFlipped: Bool { true }
 
-    func frame(of zone: CGRect) -> NSRect { Geometry.place(zone, in: bounds) }
+    /// Exactly the place the window will take.
+    func frame(of zone: CGRect) -> NSRect { ZoneGrid.frame(of: zone, in: bounds, gap: gap) }
 
     override func draw(_ dirtyRect: NSRect) {
         for (i, zone) in grid.zones.enumerated() {
-            let rect = frame(of: zone).insetBy(dx: 5, dy: 5)
+            let rect = frame(of: zone).insetBy(dx: 2, dy: 2) // the outline stays inside
             let path = NSBezierPath(roundedRect: rect, xRadius: 12, yRadius: 12)
             let isOn = highlighted.contains(i)
             (isOn ? NSColor.controlAccentColor.withAlphaComponent(0.5) : NSColor.black.withAlphaComponent(zoneOpacity * 1.6)).setFill()
