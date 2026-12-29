@@ -1391,6 +1391,96 @@
           }
         }
       }
+    },
+    "Space" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espace"
+          }
+        }
+      }
+    },
+    "Add ⌃ or ⌥" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajoutez ⌃ ou ⌥"
+          }
+        }
+      }
+    },
+    "Already used: %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déjà utilisé : %@"
+          }
+        }
+      }
+    },
+    "Refused by macOS" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refusé par macOS"
+          }
+        }
+      }
+    },
+    "Choose an App, Then Press ⌘K" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez une app, puis appuyez sur ⌘K"
+          }
+        }
+      }
+    },
+    "Type a shortcut, or ⌫ for none" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tapez un raccourci, ou ⌫ pour aucun"
+          }
+        }
+      }
+    },
+    "App Shortcuts" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raccourcis des apps"
+          }
+        }
+      }
+    },
+    "Add or Change…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter ou modifier…"
+          }
+        }
+      }
+    },
+    "Open at Login" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir au démarrage"
+          }
+        }
+      }
     }
   }
 }

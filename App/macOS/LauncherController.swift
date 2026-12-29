@@ -1,4 +1,5 @@
 import AppKit
+import Carbon
 import LauncherKit
 import WindowKit
 
@@ -10,12 +11,23 @@ enum LauncherLayout {
 
 /// Floats above other apps, full screen ones included, and takes the keyboard without activating AppLancelot.
 private final class LauncherPanel: NSPanel {
+    /// Sees the keys first, and returns true to keep them.
+    var onKey: (NSEvent) -> Bool = { _ in false }
     override var canBecomeKey: Bool { true }
+    override func sendEvent(_ event: NSEvent) {
+        if event.type != .keyDown || !onKey(event) { super.sendEvent(event) }
+    }
+    /// Keys held with ⌘ or ⌃ come here before `sendEvent`.
+    override func performKeyEquivalent(with event: NSEvent) -> Bool { onKey(event) || super.performKeyEquivalent(with: event) }
 }
 
 final class LauncherController: NSObject, NSTextFieldDelegate, NSWindowDelegate {
     var onWindowAction: (WindowAction) -> Void = { _ in }
     private let library: AppLibrary
+    private let hotKeys: HotKeys
+    private let shortcuts: AppShortcuts
+    /// What the selected row says while its shortcut is being recorded.
+    private var recording: String?
     private let panel: LauncherPanel
     private let field = NSTextField()
     private let emptyLabel = NSTextField(labelWithString: String(localized: "No result"))
@@ -30,10 +42,13 @@ final class LauncherController: NSObject, NSTextFieldDelegate, NSWindowDelegate 
     var window: NSWindow { panel }
     var resultNames: [String] { results.map(\.name) }
     var selectedIndex: Int { selection }
+    var recordingText: String? { recording }
     #endif
 
-    init(library: AppLibrary) {
+    init(library: AppLibrary, hotKeys: HotKeys, shortcuts: AppShortcuts) {
         self.library = library
+        self.hotKeys = hotKeys
+        self.shortcuts = shortcuts
         panel = LauncherPanel(contentRect: NSRect(x: 0, y: 0, width: LauncherLayout.width, height: LauncherLayout.fieldHeight),
                               styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         super.init()
@@ -52,7 +67,11 @@ final class LauncherController: NSObject, NSTextFieldDelegate, NSWindowDelegate 
 
     func toggle() { panel.isVisible ? hide() : show() }
 
-    func show() {
+    /// `explaining` tells how to give an app its shortcut.
+    func show(explaining: Bool = false) {
+        let prompt = explaining ? String(localized: "Choose an App, Then Press ⌘K") : String(localized: "Search Apps and Actions")
+        if field.placeholderString != prompt { field.placeholderString = prompt }
+        stopRecording()
         field.stringValue = ""
         place()
         update()
@@ -60,7 +79,10 @@ final class LauncherController: NSObject, NSTextFieldDelegate, NSWindowDelegate 
         panel.makeFirstResponder(field)
     }
 
-    func hide() { panel.orderOut(nil) }
+    func hide() {
+        stopRecording()
+        panel.orderOut(nil)
+    }
 
     func drawNow() {
         panel.displayIfNeeded()
@@ -87,16 +109,22 @@ final class LauncherController: NSObject, NSTextFieldDelegate, NSWindowDelegate 
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
+        stopRecording()
         results = library.results(for: field.stringValue, limit: LauncherLayout.maxRows)
         selection = 0
         for (i, row) in rows.enumerated() {
             row.isHidden = i >= results.count
-            if i < results.count { row.show(results[i].name, icon: library.icon(for: results[i])) }
+            if i < results.count { fill(row, i) }
         }
         let searching = !field.stringValue.trimmingCharacters(in: .whitespaces).isEmpty
         emptyLabel.isHidden = !(searching && results.isEmpty)
         highlight()
         resize(rows: emptyLabel.isHidden ? results.count : 1)
+    }
+
+    private func fill(_ row: ResultRow, _ i: Int) {
+        let detail = if case .app(let path) = results[i].target { i == selection ? recording ?? shortcuts.label(for: path) : shortcuts.label(for: path) } else { String?.none }
+        row.show(results[i].name, icon: library.icon(for: results[i]), detail: detail ?? "")
     }
 
     private func highlight() {
@@ -108,11 +136,16 @@ final class LauncherController: NSObject, NSTextFieldDelegate, NSWindowDelegate 
 
     private func move(_ step: Int) {
         guard !results.isEmpty else { return }
+        stopRecording()
         selection = (selection + step + results.count) % results.count
         highlight()
         // The keyboard stays in the field: without this, VoiceOver would not read the selected app.
+        announce(results[selection].name)
+    }
+
+    private func announce(_ text: String) {
         NSAccessibility.post(element: panel, notification: .announcementRequested, userInfo: [
-            .announcement: results[selection].name, .priority: NSAccessibilityPriorityLevel.high.rawValue,
+            .announcement: text, .priority: NSAccessibilityPriorityLevel.high.rawValue,
         ])
     }
 
@@ -121,25 +154,72 @@ final class LauncherController: NSObject, NSTextFieldDelegate, NSWindowDelegate 
         let entry = results[index]
         hide()
         switch entry.target {
-        case .app(let path): openApp(entry, at: path)
+        case .app(let path): openApp(entry.name, at: URL(filePath: path)) { [library] in library.recordLaunch(of: entry) }
         case .window(let action):
             library.recordLaunch(of: entry)
             onWindowAction(action)
         }
     }
 
-    private func openApp(_ app: Entry, at path: String) {
-        NSWorkspace.shared.openApplication(at: URL(filePath: path), configuration: .init()) { [library] _, error in
+    func openApp(_ name: String, at url: URL, then done: @escaping @MainActor () -> Void = {}) {
+        NSWorkspace.shared.openApplication(at: url, configuration: .init()) { _, error in
             let message = error?.localizedDescription
             Task { @MainActor in
-                guard let message else { return library.recordLaunch(of: app) }
+                guard let message else { return done() }
                 let alert = NSAlert()
-                alert.messageText = String(localized: "\(app.name) could not be opened.")
+                alert.messageText = String(localized: "\(name) could not be opened.")
                 alert.informativeText = message
                 NSApp.activate()
                 alert.runModal()
             }
         }
+    }
+
+    // MARK: Recording a shortcut
+
+    private var selectedPath: String? {
+        guard results.indices.contains(selection), case .app(let path) = results[selection].target else { return nil }
+        return path
+    }
+
+    /// ⌘K on an app, then the shortcut itself.
+    private func handle(_ event: NSEvent) -> Bool {
+        let flags = event.modifierFlags.intersection([.command, .control, .option, .shift])
+        guard recording != nil else {
+            guard flags == .command, event.charactersIgnoringModifiers?.lowercased() == "k" else { return false }
+            guard selectedPath != nil else { NSSound.beep(); return true }
+            hotKeys.capture = { [weak self] in self?.record($0) }
+            say(String(localized: "Type a shortcut, or ⌫ for none"))
+            return true
+        }
+        switch Int(event.keyCode) {
+        case kVK_Escape where flags.isEmpty: stopRecording()
+        case kVK_Delete where flags.isEmpty:
+            if let selectedPath { shortcuts.remove(selectedPath) }
+            stopRecording()
+        default: record(KeyCombo(event))
+        }
+        return true
+    }
+
+    private func record(_ combo: KeyCombo) {
+        guard let selectedPath else { return stopRecording() }
+        if let problem = shortcuts.set(combo, for: selectedPath) { return say(problem) }
+        stopRecording()
+        announce(combo.label)
+    }
+
+    private func say(_ text: String) {
+        recording = text
+        fill(rows[selection], selection)
+        announce(text)
+    }
+
+    private func stopRecording() {
+        hotKeys.capture = nil
+        guard recording != nil else { return }
+        recording = nil
+        if results.indices.contains(selection) { fill(rows[selection], selection) }
     }
 
     // MARK: Keyboard
@@ -174,6 +254,7 @@ final class LauncherController: NSObject, NSTextFieldDelegate, NSWindowDelegate 
 
     private func build() {
         panel.delegate = self
+        panel.onKey = { [weak self] in self?.handle($0) ?? false }
         panel.level = .modalPanel
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
         panel.animationBehavior = .none

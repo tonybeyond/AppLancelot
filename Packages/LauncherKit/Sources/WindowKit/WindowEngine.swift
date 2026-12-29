@@ -36,8 +36,10 @@ public actor WindowEngine {
     private var slots: [WindowRef: CGRect] = [:]
     /// Windows that fill their screen above the others, for a moment.
     private var zoomed: Set<WindowRef> = []
-    private var lastLayout: (areas: [CGRect], gap: CGFloat) = ([], 0)
+    private var lastLayout: (areas: [CGRect], gaps: [CGFloat]) = ([], [])
     private var floating: Set<WindowRef> = []
+    /// Frames of the floating windows seen by the last layout.
+    private var floatingFrames: [WindowRef: CGRect] = [:]
     private var applied: [WindowRef: (target: CGRect, actual: CGRect)] = [:]
     private var minimums: [WindowRef: CGSize] = [:]
     private var corrections: [WindowRef: (count: Int, since: Date)] = [:]
@@ -206,6 +208,7 @@ public actor WindowEngine {
         (trees, current, slots) = ([], [], [:])
         zoomed = []
         floating = []
+        floatingFrames = [:]
         applied = [:]
         minimums = [:]
         corrections = [:]
@@ -217,21 +220,23 @@ public actor WindowEngine {
     }
 
     /// Puts every tiled window in its place, and touches nothing when they already are. Returns the number of tiled windows.
-    /// `dragged` tells that the user has just moved or resized something with the mouse.
-    @discardableResult public func layout(apps: [ManagedApp], areas: [CGRect], gap: CGFloat, frontPID: pid_t?, dragged: Bool = false) -> Int {
-        guard events != nil, !areas.isEmpty else { return 0 }
+    /// There is one gap for each area. `dragged` tells that the user has just moved or resized something with the mouse.
+    @discardableResult public func layout(apps: [ManagedApp], areas: [CGRect], gaps: [CGFloat], frontPID: pid_t?, dragged: Bool = false) -> Int {
+        guard events != nil, !areas.isEmpty, gaps.count == areas.count else { return 0 }
         let tiled = apps.filter { $0.tiles && isAllowed($0) }
         watch(tiled.map(\.pid))
         // Read before the new window is noted: it opens beside the one that had the focus until now.
         let anchor = focusHistory.first(where: isTiled)
         if let frontPID, tiled.contains(where: { $0.pid == frontPID }), let window = AX.focusedWindow(frontPID).1 { noteFocus(window) }
 
-        let found = visibleWindows(of: tiled.map(\.pid)).filter { $0.resizable && !floating.contains($0.window) }
+        let visible = visibleWindows(of: tiled.map(\.pid)).filter(\.resizable)
+        followTabs(visible)
+        let found = visible.filter { !floating.contains($0.window) }
         var frames = Dictionary(found.map { ($0.window, $0.frame) }, uniquingKeysWith: { $1 })
         watchDestruction(of: found.map(\.window))
         for (window, frame) in frames { forgetWrongMinimum(window, frame.size) }
         if areas.count != trees.count || (lastLayout.areas.count == areas.count && lastLayout.areas != areas) { followScreens(areas) }
-        lastLayout = (areas, gap)
+        lastLayout = (areas, gaps)
         chooseTrees(frames, areas, tiledPIDs: Set(tiled.map(\.pid)))
         if dragged { followDrag(frames, areas) }
         for w in found.sorted(by: { ($0.frame.minX, $0.frame.minY) < ($1.frame.minX, $1.frame.minY) }).map(\.window) where !isTiled(w) {
@@ -248,7 +253,7 @@ public actor WindowEngine {
                 for w in trees[screen][current[screen]].settle(in: space(screen)) { float(w) }
                 for (window, slot) in trees[screen][current[screen]].frames(in: space(screen)) {
                     slots[window] = slot
-                    let target = zoomed.contains(window) ? area.insetBy(dx: gap, dy: gap) : slot
+                    let target = zoomed.contains(window) ? area.insetBy(dx: gaps[screen], dy: gaps[screen]) : slot
                     if let frame = frames[window], needsMove(window, from: frame, to: target) { moves.append((window, target, area)) }
                 }
             }
@@ -269,7 +274,7 @@ public actor WindowEngine {
         return trees.indices.reduce(0) { $0 + trees[$1][current[$1]].ids.count }
     }
 
-    private func space(_ screen: Int) -> Tree.Space { Tree.Space(lastLayout.areas[screen], gap: lastLayout.gap, minimums: minimums) }
+    private func space(_ screen: Int) -> Tree.Space { Tree.Space(lastLayout.areas[screen], gap: lastLayout.gaps[screen], minimums: minimums) }
 
     /// The screen whose visible tree holds the window.
     private func screen(of window: WindowRef) -> Int? { trees.indices.first { trees[$0][current[$0]].contains(window) } }
@@ -320,6 +325,51 @@ public actor WindowEngine {
             for s in trees.indices { for i in trees[s].indices where !(s == home && i == current[s]) && trees[s][i].contains(w) { trees[s][i].remove(w) } }
         }
         floating = floating.filter { AX.read($0.element, kAXRoleAttribute).0 != .invalidUIElement }
+    }
+
+    /// macOS makes a window of each native tab, and only shows the selected one. The window that takes the frame of one that has just gone
+    /// is another tab of the same window: it takes its place too, instead of a new one.
+    private func followTabs(_ visible: [Found]) {
+        let frames = Dictionary(visible.map { ($0.window, $0.frame) }, uniquingKeysWith: { $1 })
+        defer { floatingFrames = frames.filter { floating.contains($0.key) } }
+        var gone = floatingFrames.filter { frames[$0.key] == nil }
+        for screen in trees.indices {
+            let ids = trees[screen][current[screen]].ids, missing = ids.filter { frames[$0] == nil }
+            // When several windows go at once, this is another Space.
+            guard missing.count == 1 || missing.count < ids.count else { continue }
+            for w in missing { gone[w] = applied[w]?.actual }
+        }
+        for (old, frame) in gone {
+            guard let new = visible.first(where: { found in
+                found.window.pid == old.pid && !floating.contains(found.window) && Self.isTab(found.frame, of: frame)
+                    // Not a window that was already there, stacked in the same place.
+                    && !(applied[found.window].map { isTiled(found.window) && Self.isTab($0.actual, of: frame) } ?? false)
+            })?.window else { continue }
+            // The last tab but one closes the tab bar: then the old window no longer exists.
+            let isClosed = AX.read(old.element, kAXRoleAttribute).0 == .invalidUIElement
+            guard isClosed || (AX.hasTabs(new) && !AX.flag(old.element, kAXMinimizedAttribute)) else { continue }
+            handOver(from: old, to: new)
+            if isClosed { forget(old) }
+        }
+    }
+
+    /// The height can change a little when the tab bar comes or goes.
+    private static func isTab(_ a: CGRect, of b: CGRect) -> Bool {
+        abs(a.minX - b.minX) <= 2 && abs(a.width - b.width) <= 2 && abs(a.minY - b.minY) <= 40 && abs(a.maxY - b.maxY) <= 40
+    }
+
+    private func handOver(from old: WindowRef, to new: WindowRef) {
+        if let home = screen(of: old) {
+            untile(new)
+            let stack = trees[home][current[home]].stack(of: old)
+            trees[home][current[home]].replaceStack(of: old, with: stack.map { $0 == old ? new : $0 })
+        }
+        if floating.remove(old) != nil { float(new) }
+        if zoomed.remove(old) != nil { zoomed.insert(new) }
+        applied[new] = applied.removeValue(forKey: old)
+        if let minimum = minimums[old] { minimums[new] = minimum }
+        if let original = originals.removeValue(forKey: old) { originals[new] = original }
+        if focusHistory.contains(new) { focusHistory.removeAll { $0 == old } } else if let i = focusHistory.firstIndex(of: old) { focusHistory[i] = new }
     }
 
     /// Dropped on another window, a window trades places with it. Resized, it moves the splits around it.

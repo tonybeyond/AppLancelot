@@ -7,7 +7,9 @@ import WindowKit
 /// `AppLancelot --selfcheck <folder>` (Debug builds): sends key events to the panel, checks the outcome and saves pictures.
 /// The pictures lack the glass background, which only the window server draws.
 enum SelfCheck {
-    static func run(launcher: LauncherController, library: AppLibrary, folder: URL) {
+    static let settings = "AppLancelotSelfCheckShortcuts"
+
+    static func run(launcher: LauncherController, library: AppLibrary, shortcuts: AppShortcuts, folder: URL) {
         Task {
             while library.apps.isEmpty { try? await Task.sleep(for: .milliseconds(50)) }
             var failures = 0
@@ -103,6 +105,8 @@ enum SelfCheck {
             check("used app comes first next time", launcher.resultNames.first == name)
             picture("5-usage")
 
+            await checkShortcuts(launcher, shortcuts, check, picture)
+
             let fake = URL(filePath: NSHomeDirectory() + "/Applications/LancelotSelfCheck.app")
             try? FileManager.default.createDirectory(at: fake, withIntermediateDirectories: true)
             await pause(4000)
@@ -115,10 +119,76 @@ enum SelfCheck {
         }
     }
 
+    private static func checkShortcuts(_ launcher: LauncherController, _ shortcuts: AppShortcuts, _ check: @MainActor (String, Bool, String) -> Void, _ picture: @MainActor (String) -> Void) async {
+        defer { UserDefaults.standard.removePersistentDomain(forName: settings) }
+        func pause(_ ms: Int = 120) async { try? await Task.sleep(for: .milliseconds(ms)) }
+        /// Through the application, as a real key press.
+        func press(_ characters: String, _ code: Int, _ flags: NSEvent.ModifierFlags = []) {
+            guard let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: launcher.window.windowNumber,
+                                               context: nil, characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: UInt16(code)) else { return }
+            NSApp.sendEvent(event)
+        }
+        /// What macOS sends for a global shortcut. The first one registered has the id 1000.
+        func fire(_ number: UInt32) {
+            var event: EventRef?, id = EventHotKeyID(signature: 0x4C4E_434C, id: number)
+            CreateEvent(nil, OSType(kEventClassKeyboard), UInt32(kEventHotKeyPressed), 0, 0, &event)
+            SetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), MemoryLayout<EventHotKeyID>.size, &id)
+            SendEventToEventTarget(event, GetApplicationEventTarget())
+        }
+        let all: NSEvent.ModifierFlags = [.control, .option, .shift, .command]
+        func calculatorGone() async {
+            for _ in 0..<60 where !NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.calculator").isEmpty { await pause(50) }
+            await pause(500) // the focus goes back to the app before it
+        }
+        // Quit by the check before this one: the panel closes when the focus moves.
+        launcher.hide(); await calculatorGone()
+        launcher.show(explaining: true); launcher.setQuery("calculat"); await pause()
+        press("k", kVK_ANSI_K, .command); await pause()
+        check("command-K records", launcher.recordingText != nil, "\(launcher.recordingText ?? "-"), visible \(launcher.isVisible)")
+        picture("10-raccourci")
+        press("c", kVK_ANSI_C, .command); press("a", kVK_ANSI_A)
+        check("command alone is refused", launcher.recordingText?.contains("⌃") == true && shortcuts.items.isEmpty, launcher.recordingText ?? "-")
+        press("\u{F702}", kVK_LeftArrow, [.control, .option])
+        check("a window shortcut is refused", launcher.recordingText?.contains(WindowAction.named("leftHalf")!.title) == true, launcher.recordingText ?? "-")
+        press(" ", kVK_Space, .option)
+        check("the launcher's shortcut is refused", launcher.recordingText?.contains(String(localized: "Search Apps and Actions")) == true, launcher.recordingText ?? "-")
+        press("9", kVK_ANSI_9, all); await pause()
+        check("a free shortcut is recorded", launcher.recordingText == nil && shortcuts.items.count == 1 && launcher.isVisible, "\(shortcuts.items.first?.combo.label ?? "-"), visible \(launcher.isVisible), key \(launcher.window.isKeyWindow), front \(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "-")")
+        picture("11-raccourci-pris")
+        launcher.setQuery("safari"); await pause()
+        press("k", kVK_ANSI_K, .command); fire(1000); await pause()
+        check("one app per shortcut, and nothing opens while recording", launcher.recordingText?.contains(shortcuts.items[0].name) == true && launcher.isVisible, launcher.recordingText ?? "-")
+        press("\u{1B}", kVK_Escape); await pause()
+        check("escape only stops the recording", launcher.recordingText == nil && launcher.isVisible, "")
+        let menu = NSMenu()
+        (NSApp.delegate as? AppDelegate)?.menuNeedsUpdate(menu)
+        check("the menu lists it", menu.items.contains { $0.submenu?.items.first?.title == shortcuts.items[0].name }, "")
+        launcher.hide()
+
+        // Read again from the settings, as at the next launch.
+        let again = AppShortcuts(hotKeys: shortcuts.hotKeys, defaults: UserDefaults(suiteName: settings)!)
+        again.start()
+        check("kept for next time", again.items == shortcuts.items, "")
+        again.open = shortcuts.open
+        launcher.show(); launcher.setQuery("safari"); launcher.hide()
+        let started = ContinuousClock.now
+        fire(1000)
+        let calculator = "com.apple.calculator"
+        for _ in 0..<50 where NSWorkspace.shared.frontmostApplication?.bundleIdentifier != calculator { await pause(50) }
+        check("the shortcut brings the app to the front", NSWorkspace.shared.frontmostApplication?.bundleIdentifier == calculator, "\(ContinuousClock.now - started)")
+        NSRunningApplication.runningApplications(withBundleIdentifier: calculator).forEach { $0.terminate() }
+        await calculatorGone()
+        launcher.show(); launcher.setQuery("calculat"); await pause()
+        press("k", kVK_ANSI_K, .command); press("\u{8}", kVK_Delete); await pause()
+        check("delete removes it", shortcuts.items.isEmpty && launcher.isVisible, "")
+        launcher.hide()
+    }
+
     /// Works on its own settings: the user's grid is left alone.
     private static func checkGrid(_ check: @MainActor (String, Bool, String) -> Void, _ folder: URL) async {
         let name = "AppLancelotSelfCheck", defaults = UserDefaults(suiteName: name)!
         defer { defaults.removePersistentDomain(forName: name) }
+        let gaps = GapStore(defaults: defaults)
         let store = ZoneStore(defaults: defaults), screen = NSScreen.main!
         var closed = 0
         let editor = ZoneEditor(screen: screen, store: store, gap: 8) { closed += 1 }
@@ -164,6 +234,9 @@ enum SelfCheck {
         check("saved and closed", closed == 1 && store.grid(for: screen).zones.count == made.zones.count && !editor.window.isVisible, "")
 
         // Drags of a window that this check moves itself, through the same code as the real mouse.
+        check("gap of a display without its own", gaps[screen] == 8, "\(gaps[screen])")
+        gaps[screen] = 24
+        check("gap kept for the display only", gaps[screen] == 24 && defaults.integer(forKey: "tilingGap") == 8, "")
         let snapper = ZoneSnapper(defaults: defaults)
         snapper.store = store
         var dropped: ZoneSnapper.Drop?
@@ -189,7 +262,7 @@ enum SelfCheck {
         check("releasing the key hides it", !snapper.isShowing, "")
         snapper.handle(isUp: false, keyDown: true, at: far)
         snapper.handle(isUp: true, keyDown: true, at: far)
-        let expected = ZoneGrid.frame(of: store.grid(for: screen).zones[0], in: screen.area, gap: 8)
+        let expected = ZoneGrid.frame(of: store.grid(for: screen).zones[0], in: screen.area, gap: 24)
         check("dropping gives the zone", dropped?.target == expected && dropped?.window.id == UInt32(window.windowNumber) && !snapper.isShowing, "\(String(describing: dropped?.target)) \(expected)")
         window.orderOut(nil)
     }

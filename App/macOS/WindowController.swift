@@ -4,7 +4,6 @@ import WindowKit
 /// Runs window actions on the front app, keeps the tiling up to date, and explains how to allow an app the first time macOS says no.
 final class WindowController {
     private static let firstHotKeyID: UInt32 = 100
-    static let gaps = [0, 4, 8, 12, 16, 24]
     private let hotKeys: HotKeys
     private let engine = WindowEngine()
     let zones: ZoneSnapper
@@ -18,7 +17,7 @@ final class WindowController {
         self.hotKeys = hotKeys
         self.defaults = defaults
         zones = ZoneSnapper(defaults: defaults)
-        defaults.register(defaults: ["windowShortcuts": true, "tilingGap": 8])
+        defaults.register(defaults: ["windowShortcuts": true])
     }
 
     func start() {
@@ -43,12 +42,11 @@ final class WindowController {
         set { defaults.set(newValue, forKey: "tiling") }
     }
 
-    var gap: Int {
-        get { defaults.integer(forKey: "tilingGap") }
-        set {
-            defaults.set(newValue, forKey: "tilingGap")
-            scheduleLayout()
-        }
+    func gap(on screen: NSScreen) -> Int { zones.gaps[screen] }
+
+    func setGap(_ gap: Int, on screen: NSScreen) {
+        zones.gaps[screen] = gap
+        scheduleLayout()
     }
 
     /// Bundle identifiers of the apps the user keeps out of the tiling.
@@ -99,6 +97,12 @@ final class WindowController {
         }
     }
 
+    /// The action that answers to a shortcut, with or without the tiling.
+    func action(for combo: KeyCombo) -> WindowAction? {
+        guard shortcutsEnabled else { return nil }
+        return WindowAction.all.first { $0.combo(tiling: isTiling) == combo } ?? WindowAction.all.first { $0.combo(tiling: !isTiling) == combo }
+    }
+
     func perform(_ action: WindowAction) {
         if case .toggleTiling = action.kind { return toggleTiling() }
         guard let app = NSWorkspace.shared.frontmostApplication, app != .current else { return NSSound.beep() }
@@ -139,7 +143,7 @@ final class WindowController {
 
     func editGrid(on screen: NSScreen) {
         guard editor == nil else { return }
-        editor = ZoneEditor(screen: screen, store: zones.store, gap: zones.gap) { [weak self] in self?.editor = nil }
+        editor = ZoneEditor(screen: screen, store: zones.store, gap: Double(zones.gaps[screen])) { [weak self] in self?.editor = nil }
         editor?.show()
     }
 
@@ -210,7 +214,8 @@ final class WindowController {
             guard !Task.isCancelled else { return }
             // Cleared first: an event that arrives during the layout must ask for another one.
             pendingLayout = nil
-            await engine.layout(apps: managedApps(), areas: Self.areas, gap: Double(gap), frontPID: NSWorkspace.shared.frontmostApplication?.processIdentifier, dragged: dragged && !onGrid)
+            let screens = NSScreen.screens
+            await engine.layout(apps: managedApps(), areas: screens.map(\.area), gaps: screens.map { CGFloat(zones.gaps[$0]) }, frontPID: NSWorkspace.shared.frontmostApplication?.processIdentifier, dragged: dragged && !onGrid)
         }
     }
 

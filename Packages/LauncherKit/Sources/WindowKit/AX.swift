@@ -83,6 +83,11 @@ enum AX {
         return (.success, CGRect(origin: origin, size: after.size))
     }
 
+    static func hasTabs(_ window: WindowRef) -> Bool {
+        let children = read(window.element, kAXChildrenAttribute).1 as? [AXUIElement] ?? []
+        return children.contains { read($0, kAXRoleAttribute).1 as? String == kAXTabGroupRole }
+    }
+
     static func focus(_ window: WindowRef) {
         AXUIElementPerformAction(window.element, kAXRaiseAction as CFString)
         AXUIElementSetAttributeValue(window.element, kAXMainAttribute as CFString, kCFBooleanTrue)

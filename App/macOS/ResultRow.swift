@@ -7,6 +7,8 @@ final class ResultRow: NSView {
 
     private let icon = NSImageView()
     private let name = NSTextField(labelWithString: "")
+    /// The shortcut of the app, or what to do while it is recorded.
+    private let detail = NSTextField(labelWithString: "")
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -20,16 +22,25 @@ final class ResultRow: NSView {
         name.lineBreakMode = .byTruncatingTail
         icon.contentTintColor = .secondaryLabelColor
         addSubview(icon)
+        detail.font = .systemFont(ofSize: 13)
+        detail.alignment = .right
         addSubview(name)
+        addSubview(detail)
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
     }
     required init?(coder: NSCoder) { fatalError("not used") }
 
-    func show(_ title: String, icon image: NSImage) {
+    func show(_ title: String, icon image: NSImage, detail text: String = "") {
         if name.stringValue != title { name.stringValue = title }
         if icon.image !== image { icon.image = image }
-        setAccessibilityLabel(title)
+        if detail.stringValue != text {
+            detail.stringValue = text
+            let width = text.isEmpty ? 0 : min(ceil(detail.intrinsicContentSize.width) + 4, bounds.width / 2)
+            detail.frame = NSRect(x: bounds.width - 14 - width, y: (bounds.height - 17) / 2, width: width, height: 17)
+            name.frame.size.width = bounds.width - 66 - (width == 0 ? 0 : width + 10)
+        }
+        setAccessibilityLabel(text.isEmpty ? title : "\(title), \(text)")
     }
 
     private func refreshColors() {
@@ -38,6 +49,7 @@ final class ResultRow: NSView {
         }
         icon.contentTintColor = isSelected ? .alternateSelectedControlTextColor : .secondaryLabelColor // only tints window actions
         name.textColor = isSelected ? .alternateSelectedControlTextColor : .labelColor
+        detail.textColor = isSelected ? .alternateSelectedControlTextColor : .secondaryLabelColor
         setAccessibilitySelected(isSelected)
     }
 

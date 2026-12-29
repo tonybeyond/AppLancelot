@@ -3,6 +3,7 @@
 A fast app launcher and window manager for macOS 27 and later, written in Swift and AppKit. It lives in the menu bar, uses about 20 MB of memory and no CPU while idle.
 
 - **Launcher.** ⌥Space opens a search field. It finds apps and window actions, and learns which ones you use.
+- **App shortcuts.** Give an app its own shortcut to open it, or bring it to the front, without the launcher.
 - **Window arrangements.** Halves, corners, thirds, fourths and sixths, plus size, position and display actions, from the keyboard, the menu or the launcher.
 - **Automatic tiling.** Optional, off by default, inspired by Hyprland's dwindle layout. Focus, swap, send and resize windows with the arrow keys.
 - **Custom grid.** Draw your own zones for each display, then hold a key while dragging a window to see them and drop the window in one.
@@ -28,6 +29,10 @@ All of them can be turned off in the menu. Keys are physical: they stay in the s
 | ⌃⌥⌘ ← → | Previous and next display |
 | ⌃⌥⇧ T | Turn tiling on or off |
 
+### Your own, for apps
+
+In the launcher, select an app, press ⌘K, then type the shortcut you want. It needs ⌃ or ⌥, or a function key. Type ⌫ instead to remove it. The launcher shows the shortcut beside the app, and App Shortcuts in the menu lists them all.
+
 ### While tiling
 
 | Keys | Action |
@@ -40,7 +45,7 @@ All of them can be turned off in the menu. Keys are physical: they stay in the s
 | ⌃⌥ Return | Fill the screen for a moment, and back |
 | ⌃⌥⇧ F | Take the window out of the tiling, or put it back |
 
-With the mouse, drop a window on another one to swap them, or drag an edge to resize both sides. A new window splits the one that had the focus. When the minimum sizes of the windows leave no room for one more, it shares the place of another window instead of overlapping several. Gaps and the apps to tile are in the menu.
+With the mouse, drop a window on another one to swap them, or drag an edge to resize both sides. A new window splits the one that had the focus. When the minimum sizes of the windows leave no room for one more, it shares the place of another window instead of overlapping several. A window with tabs keeps its place when you open, close or change tabs. The apps to tile and the gaps, which each display has of its own, are in the menu.
 
 ## Custom grid
 
@@ -50,7 +55,9 @@ Choose Custom Grid > Edit Grid in the menu bar. Start from a template or from th
 - drag a line to move it;
 - drag from one zone to another to join them.
 
-Then drag any window with fn held down. The zones appear, and the window takes the one where you drop it. Near the line between two zones, it takes both. The key and the gap between windows can be changed in the menu; the gap is the same as for tiling.
+Then drag any window with fn held down. The zones appear, and the window takes the one where you drop it. Near the line between two zones, it takes both. The key and the gap between windows can be changed in the menu; the gap is the same as for tiling on that display.
+
+To start AppLancelot with your Mac, choose Open at Login in the menu.
 
 ## Build
 

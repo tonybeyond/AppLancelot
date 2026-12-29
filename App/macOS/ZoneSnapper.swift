@@ -6,22 +6,43 @@ struct ZoneStore {
     var defaults = UserDefaults.standard
     static let standard = ZoneGrid(columns: [0.25, 0.5, 0.25])
 
-    private func key(_ screen: NSScreen) -> String {
-        guard let id = screen.displayID, let uuid = CGDisplayCreateUUIDFromDisplayID(id)?.takeRetainedValue() else { return "main" }
-        return CFUUIDCreateString(nil, uuid) as String
-    }
     func grid(for screen: NSScreen) -> ZoneGrid {
         let all = defaults.dictionary(forKey: "zoneGrids") as? [String: [[Double]]]
-        return all?[key(screen)].flatMap(ZoneGrid.init(saved:)) ?? Self.standard
+        return all?[screen.settingsKey].flatMap(ZoneGrid.init(saved:)) ?? Self.standard
     }
     func save(_ grid: ZoneGrid, for screen: NSScreen) {
         var all = defaults.dictionary(forKey: "zoneGrids") ?? [:]
-        all[key(screen)] = grid.saved
+        all[screen.settingsKey] = grid.saved
         defaults.set(all, forKey: "zoneGrids")
     }
 }
 
+/// The gap between windows on each display, for the tiling and the grid. "tilingGap" is the one of displays without their own.
+struct GapStore {
+    static let choices = [0, 4, 8, 12, 16, 24]
+    let defaults: UserDefaults
+
+    init(defaults: UserDefaults) {
+        self.defaults = defaults
+        defaults.register(defaults: ["tilingGap": 8])
+    }
+
+    subscript(screen: NSScreen) -> Int {
+        get { defaults.dictionary(forKey: "tilingGaps")?[screen.settingsKey] as? Int ?? defaults.integer(forKey: "tilingGap") }
+        nonmutating set {
+            var all = defaults.dictionary(forKey: "tilingGaps") ?? [:]
+            all[screen.settingsKey] = newValue
+            defaults.set(all, forKey: "tilingGaps")
+        }
+    }
+}
+
 extension NSScreen {
+    /// Stays the same when the display is unplugged and plugged in again.
+    var settingsKey: String {
+        guard let displayID, let uuid = CGDisplayCreateUUIDFromDisplayID(displayID)?.takeRetainedValue() else { return "main" }
+        return CFUUIDCreateString(nil, uuid) as String
+    }
     var displayID: CGDirectDisplayID? { deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID }
     /// The visible area in Accessibility coordinates.
     var area: CGRect { Geometry.flipped(visibleFrame, mainScreenHeight: NSScreen.screens.first?.frame.height ?? 0) }
@@ -55,6 +76,7 @@ final class ZoneSnapper {
     struct Drop { let window: ScreenWindows.Window, target: CGRect, area: CGRect }
     var onDrop: (Drop) -> Void = { _ in }
     var store = ZoneStore()
+    let gaps: GapStore
     private let defaults: UserDefaults
     private var monitor: Any?
     /// The window under the pointer when the key was first seen, which is being dragged if it moves.
@@ -65,7 +87,8 @@ final class ZoneSnapper {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        defaults.register(defaults: ["zones": true, "tilingGap": 8])
+        gaps = GapStore(defaults: defaults)
+        defaults.register(defaults: ["zones": true])
     }
 
     var isEnabled: Bool {
@@ -79,9 +102,6 @@ final class ZoneSnapper {
         get { defaults.string(forKey: "zoneKey").flatMap(Key.init) ?? .function }
         set { defaults.set(newValue.rawValue, forKey: "zoneKey") }
     }
-
-    /// The same gap as the tiling.
-    var gap: Double { defaults.double(forKey: "tilingGap") }
 
     func start() {
         if let monitor { NSEvent.removeMonitor(monitor) }
@@ -98,7 +118,7 @@ final class ZoneSnapper {
         if isUp {
             if isShowing, keyDown, let candidate, let selection, !selection.zones.isEmpty {
                 let area = selection.screen.area
-                onDrop(Drop(window: candidate, target: ZoneGrid.frame(of: store.grid(for: selection.screen).union(selection.zones), in: area, gap: gap), area: area))
+                onDrop(Drop(window: candidate, target: ZoneGrid.frame(of: store.grid(for: selection.screen).union(selection.zones), in: area, gap: Double(gaps[selection.screen])), area: area))
             }
             hide()
             candidate = nil
@@ -123,7 +143,7 @@ final class ZoneSnapper {
             guard let id = screen.displayID else { continue }
             let overlay = overlays[id] ?? ZoneOverlay()
             overlays[id] = overlay
-            overlay.show(store.grid(for: screen), gap: gap, on: screen)
+            overlay.show(store.grid(for: screen), gap: Double(gaps[screen]), on: screen)
         }
     }
 

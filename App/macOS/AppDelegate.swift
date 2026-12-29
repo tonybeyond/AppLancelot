@@ -1,11 +1,14 @@
 import AppKit
 import LauncherKit
+import ServiceManagement
 import WindowKit
 
 class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let library: AppLibrary
-    private lazy var launcher = LauncherController(library: library)
+    private lazy var launcher = LauncherController(library: library, hotKeys: hotKeys, shortcuts: shortcuts)
     private let hotKeys = HotKeys()
+    private lazy var shortcuts = AppShortcuts(hotKeys: hotKeys, defaults: shortcutDefaults)
+    private var shortcutDefaults = UserDefaults.standard
     private lazy var windows = WindowController(hotKeys: hotKeys)
     private static let launcherHotKeyID: UInt32 = 1
     private(set) var statusItem: NSStatusItem?
@@ -16,6 +19,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if CommandLine.arguments.contains("--selfcheck") {
             library = AppLibrary(usageURL: .temporaryDirectory.appending(path: "\(UUID())/usage.json"))
             super.init()
+            shortcutDefaults = UserDefaults(suiteName: SelfCheck.settings)!
             return
         }
         #endif
@@ -29,6 +33,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         library.onChange = { [weak self] in self?.launcher.libraryChanged() }
         library.start()
         launcher.onWindowAction = { [weak self] in self?.windows.perform($0) }
+        shortcuts.otherUse = { [weak self] combo in
+            combo == Shortcut.saved.combo ? String(localized: "Search Apps and Actions") : self?.windows.action(for: combo)?.title
+        }
+        shortcuts.open = { [weak self] in self?.launcher.openApp($0.name, at: AppShortcuts.location(of: $0)) }
 
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.button?.image = NSImage(systemSymbolName: "magnifyingglass.circle", accessibilityDescription: "AppLancelot")
@@ -39,7 +47,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         #if DEBUG
         if let i = CommandLine.arguments.firstIndex(of: "--selfcheck"), CommandLine.arguments.count > i + 1 {
-            return SelfCheck.run(launcher: launcher, library: library, folder: URL(filePath: CommandLine.arguments[i + 1]))
+            return SelfCheck.run(launcher: launcher, library: library, shortcuts: shortcuts, folder: URL(filePath: CommandLine.arguments[i + 1]))
         }
         #endif
         if CommandLine.arguments.contains("--benchmark") {
@@ -47,6 +55,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } else {
             windows.start()
             if !register(.saved) { shortcutRefused(.saved) }
+            shortcuts.start()
         }
     }
 
@@ -75,6 +84,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             item.representedObject = shortcut.rawValue
             item.state = shortcut == .saved ? .on : .off
         }
+        let appsItem = menu.addItem(withTitle: String(localized: "App Shortcuts"), action: nil, keyEquivalent: "")
+        appsItem.submenu = makeAppShortcutsMenu()
         menu.addItem(.separator())
         let windowsItem = menu.addItem(withTitle: String(localized: "Windows"), action: nil, keyEquivalent: "")
         windowsItem.submenu = makeWindowsMenu()
@@ -83,7 +94,28 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let gridItem = menu.addItem(withTitle: String(localized: "Custom Grid"), action: nil, keyEquivalent: "")
         gridItem.submenu = makeGridMenu()
         menu.addItem(.separator())
+        let login = menu.addItem(withTitle: String(localized: "Open at Login"), action: #selector(toggleLogin), keyEquivalent: "")
+        login.target = self
+        login.state = switch SMAppService.mainApp.status { case .enabled: .on; case .requiresApproval: .mixed; default: .off }
+        menu.addItem(.separator())
         menu.addItem(withTitle: String(localized: "Quit AppLancelot"), action: #selector(NSApplication.terminate), keyEquivalent: "q")
+    }
+
+    /// A click opens the app, as its shortcut does.
+    private func makeAppShortcutsMenu() -> NSMenu {
+        let menu = NSMenu()
+        for shortcut in shortcuts.items {
+            let item = menu.addItem(withTitle: shortcut.name, action: #selector(openShortcutApp), keyEquivalent: "")
+            item.target = self
+            item.representedObject = shortcut.path
+            if let (key, modifiers) = shortcut.combo.menuKey {
+                item.keyEquivalent = key
+                item.keyEquivalentModifierMask = modifiers
+            }
+        }
+        if !shortcuts.items.isEmpty { menu.addItem(.separator()) }
+        menu.addItem(withTitle: String(localized: "Add or Change…"), action: #selector(explainShortcuts), keyEquivalent: "").target = self
+        return menu
     }
 
     private func makeWindowsMenu() -> NSMenu {
@@ -137,12 +169,21 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// One setting for the tiling and the custom grid.
     private func makeGapsMenu() -> NSMenu {
-        let gaps = NSMenu()
-        for gap in WindowController.gaps {
+        let screens = NSScreen.screens
+        if screens.count == 1 { return makeGapsMenu(for: screens[0]) }
+        let menu = NSMenu()
+        for screen in screens { menu.addItem(withTitle: screen.localizedName, action: nil, keyEquivalent: "").submenu = makeGapsMenu(for: screen) }
+        return menu
+    }
+
+    private func makeGapsMenu(for screen: NSScreen) -> NSMenu {
+        let gaps = NSMenu(), current = windows.gap(on: screen)
+        for gap in GapStore.choices {
             let item = gaps.addItem(withTitle: gap == 0 ? String(localized: "None") : String(localized: "\(gap) points"), action: #selector(chooseGap), keyEquivalent: "")
             item.target = self
             item.tag = gap
-            item.state = gap == windows.gap ? .on : .off
+            item.representedObject = screen
+            item.state = gap == current ? .on : .off
         }
         return gaps
     }
@@ -214,7 +255,29 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let key = (sender.representedObject as? String).flatMap(ZoneSnapper.Key.init) { windows.zones.key = key }
     }
 
-    @objc private func chooseGap(_ sender: NSMenuItem) { windows.gap = sender.tag }
+    @objc private func chooseGap(_ sender: NSMenuItem) {
+        if let screen = sender.representedObject as? NSScreen { windows.setGap(sender.tag, on: screen) }
+    }
+
+    @objc private func explainShortcuts() { launcher.show(explaining: true) }
+
+    @objc private func openShortcutApp(_ sender: NSMenuItem) {
+        if let item = shortcuts.items.first(where: { $0.path == sender.representedObject as? String }) { shortcuts.open(item) }
+    }
+
+    @objc private func toggleLogin() {
+        let service = SMAppService.mainApp
+        do {
+            switch service.status {
+            case .enabled: try service.unregister()
+            case .requiresApproval: SMAppService.openSystemSettingsLoginItems()
+            default: try service.register()
+            }
+        } catch {
+            NSApp.activate()
+            NSAlert(error: error).runModal()
+        }
+    }
 
     @objc private func toggleTiledApp(_ sender: NSMenuItem) {
         if let app = sender.representedObject as? NSRunningApplication { windows.toggleTiles(app) }
