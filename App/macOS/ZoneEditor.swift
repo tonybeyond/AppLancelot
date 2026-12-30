@@ -117,6 +117,8 @@ final class ZoneEditorView: ZoneView {
 
     private enum Gesture { case none, press(zone: Int, at: NSPoint), join(from: Int), divider(ZoneGrid.Divider, start: ZoneGrid) }
     private var gesture = Gesture.none
+    /// Where the line being moved is, and where the pointer is along it.
+    private var held: (position: Double, along: Double)?
     private var history: [ZoneGrid] = []
     private var pointer: NSPoint? { didSet { needsDisplay = true } }
     private var isHorizontal = false { didSet { needsDisplay = true } }
@@ -164,7 +166,8 @@ final class ZoneEditorView: ZoneView {
         let points: Double = isHorizontal ? bounds.height : bounds.width
         let marks: [Double] = [start + length / 2, start + length / 3, start + 2 * length / 3]
         let snapped = marks.first { abs($0 - value) * points < 12 }
-        return (i, snapped ?? value)
+        // Whole percents elsewhere, as for a line that is moved.
+        return (i, snapped ?? (value * 100).rounded() / 100)
     }
 
     override func updateTrackingAreas() {
@@ -197,7 +200,8 @@ final class ZoneEditorView: ZoneView {
         case .divider(let d, let start):
             var moved = start
             // Whole percents, so that both sides are easy to match on another screen.
-            moved.move(d, to: ((d.vertical ? u.x : u.y) * 100).rounded() / 100)
+            let position = moved.move(d, to: ((d.vertical ? u.x : u.y) * 100).rounded() / 100)
+            held = (position, min(max(d.vertical ? u.y : u.x, d.range.lowerBound + 0.001), d.range.upperBound - 0.001))
             grid = moved
         case .press(let zone, let from) where hypot(p.x - from.x, p.y - from.y) > 8:
             gesture = .join(from: zone)
@@ -212,6 +216,7 @@ final class ZoneEditorView: ZoneView {
         let p = convert(event.locationInWindow, from: nil)
         defer {
             gesture = .none
+            held = nil
             highlighted = []
             pointer = p
         }
@@ -242,26 +247,85 @@ final class ZoneEditorView: ZoneView {
 
     // MARK: Drawing
 
+    /// The zone a click would split, and the two it would become. No parts when they would be too small.
+    private struct Cut { let zone: Int, position: Double, parts: [CGRect] }
+    private var cut: Cut?
+
+    private func findCut() -> Cut? {
+        guard case .none = gesture, let pointer, divider(at: pointer) == nil, let (zone, position) = cut(at: pointer) else { return nil }
+        var split = grid
+        return Cut(zone: zone, position: position, parts: split.split(zone, vertical: !isHorizontal, at: position) ? Array(split.zones[zone...zone + 1]) : [])
+    }
+
     override func draw(_ dirtyRect: NSRect) {
+        cut = findCut()
         super.draw(dirtyRect)
-        guard case .none = gesture, let pointer, divider(at: pointer) == nil, let (zone, position) = cut(at: pointer) else { return }
-        let rect = frame(of: grid.zones[zone]).insetBy(dx: 8, dy: 8)
+        if let cut { drawCut(cut) }
+        if let (vertical, position, along) = line { drawSides(vertical: vertical, position: position, along: along) }
+    }
+
+    private func drawCut(_ cut: Cut) {
+        let rect = frame(of: grid.zones[cut.zone]).insetBy(dx: 8, dy: 8)
         let line = NSBezierPath()
         if isHorizontal {
-            line.move(to: NSPoint(x: rect.minX, y: position * bounds.height))
-            line.line(to: NSPoint(x: rect.maxX, y: position * bounds.height))
+            line.move(to: NSPoint(x: rect.minX, y: cut.position * bounds.height))
+            line.line(to: NSPoint(x: rect.maxX, y: cut.position * bounds.height))
         } else {
-            line.move(to: NSPoint(x: position * bounds.width, y: rect.minY))
-            line.line(to: NSPoint(x: position * bounds.width, y: rect.maxY))
+            line.move(to: NSPoint(x: cut.position * bounds.width, y: rect.minY))
+            line.line(to: NSPoint(x: cut.position * bounds.width, y: rect.maxY))
         }
         line.lineWidth = 3
         line.setLineDash([10, 6], count: 2, phase: 0)
-        NSColor.white.setStroke()
+        NSColor.white.withAlphaComponent(cut.parts.isEmpty ? 0.35 : 1).setStroke()
         line.stroke()
+        for part in cut.parts {
+            let share = isHorizontal ? "↕ \(percent(part.height)) %" : "↔ \(percent(part.width)) %"
+            drawLabel(share, size: 36, part, in: frame(of: part))
+        }
+    }
+
+    /// The line under the pointer, or the one being moved.
+    private var line: (vertical: Bool, position: Double, along: Double)? {
+        if case .divider(let d, _) = gesture, let held { return (d.vertical, held.position, held.along) }
+        guard case .none = gesture, let pointer, let d = divider(at: pointer) else { return nil }
+        return (d.vertical, d.position, d.vertical ? unit(pointer).y : unit(pointer).x)
+    }
+
+    /// Beside a line, the size of the zone on each side of it.
+    private func drawSides(vertical: Bool, position: Double, along: Double) {
+        for side in [-1.0, 1] {
+            let near = position + side * 0.001
+            guard let i = grid.zone(at: vertical ? CGPoint(x: near, y: along) : CGPoint(x: along, y: near)) else { continue }
+            let zone = grid.zones[i], window = frame(of: zone).size
+            let size = "\(percent(vertical ? zone.width : zone.height)) % · \(Int((vertical ? window.width : window.height).rounded())) pt"
+            let text = vertical ? (side < 0 ? "← \(size)" : "\(size) →") : (side < 0 ? "↑ \(size)" : "↓ \(size)")
+            let box = NSSize(width: 150, height: 30)
+            var center = vertical ? NSPoint(x: position * bounds.width + side * (box.width / 2 + 14), y: along * bounds.height)
+                : NSPoint(x: along * bounds.width, y: position * bounds.height + side * (box.height / 2 + 14))
+            center.x = min(max(center.x, box.width / 2 + 4), bounds.width - box.width / 2 - 4)
+            center.y = min(max(center.y, box.height / 2 + 4), bounds.height - box.height / 2 - 4)
+            NSColor.black.withAlphaComponent(0.8).setFill()
+            NSBezierPath(roundedRect: NSRect(x: center.x - box.width / 2, y: center.y - box.height / 2, width: box.width, height: box.height), xRadius: 10, yRadius: 10).fill()
+            draw(text, size: 14, at: center)
+        }
     }
 
     override func drawLabel(_ i: Int, _ zone: CGRect, in rect: NSRect) {
-        super.drawLabel(i, zone, in: rect)
-        draw("\(Int((zone.width * 100).rounded())) × \(Int((zone.height * 100).rounded())) %", size: 14, at: NSPoint(x: rect.midX, y: rect.midY + min(56, rect.height / 3) * 0.6 + 14))
+        // The zones it would become have theirs instead.
+        if let cut, cut.zone == i, !cut.parts.isEmpty { return }
+        drawLabel("\(i + 1)", size: 56, zone, in: rect)
     }
+
+    /// A title, then the share of the screen and the size a window will have, gaps left out.
+    private func drawLabel(_ title: String, size: CGFloat, _ zone: CGRect, in rect: NSRect) {
+        let window = frame(of: zone).size
+        let small = min(15, rect.width / 8, rect.height / 6), big = min(size, rect.height / 3, rect.width / 4)
+        draw(title, size: big, at: NSPoint(x: rect.midX, y: rect.midY - small * 1.4))
+        let top = rect.midY - small * 1.4 + big * 0.6 + small
+        draw("\(percent(zone.width)) × \(percent(zone.height)) %", size: small, at: NSPoint(x: rect.midX, y: top))
+        draw("\(Int(window.width.rounded())) × \(Int(window.height.rounded())) pt", size: small, at: NSPoint(x: rect.midX, y: top + small * 1.4))
+    }
+
+    /// One decimal at most, for the thirds.
+    private func percent(_ share: Double) -> String { (share * 100).formatted(.number.precision(.fractionLength(0...1))) }
 }

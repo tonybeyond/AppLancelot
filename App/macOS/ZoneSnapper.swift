@@ -204,6 +204,9 @@ class ZoneView: NSView {
     func frame(of zone: CGRect) -> NSRect { ZoneGrid.frame(of: zone, in: bounds, gap: gap) }
 
     override func draw(_ dirtyRect: NSRect) {
+        #if DEBUG
+        texts = []
+        #endif
         for (i, zone) in grid.zones.enumerated() {
             let rect = frame(of: zone).insetBy(dx: 2, dy: 2) // the outline stays inside
             let path = NSBezierPath(roundedRect: rect, xRadius: 12, yRadius: 12)
@@ -221,7 +224,14 @@ class ZoneView: NSView {
         draw("\(i + 1)", size: min(56, rect.height / 3), at: NSPoint(x: rect.midX, y: rect.midY))
     }
 
+    #if DEBUG
+    private(set) var texts: [String] = []
+    #endif
+
     func draw(_ text: String, size: CGFloat, at center: NSPoint) {
+        #if DEBUG
+        texts.append(text)
+        #endif
         let shadow = NSShadow()
         shadow.shadowBlurRadius = 6
         shadow.shadowColor = .black.withAlphaComponent(0.6)

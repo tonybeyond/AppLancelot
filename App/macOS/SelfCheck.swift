@@ -297,8 +297,33 @@ enum SelfCheck {
         check("undo", view.grid.zones.count == 4, "")
         drag((0.25, 0.5), (0.35, 0.5))
         check("a line is dragged", abs(view.grid.zones[0].width - 0.35) < 0.001, "\(view.grid.zones[0].width)")
+        // The sizes written on the zones, for a click to come and for the lines already there.
+        func n(_ value: Double) -> String { value.formatted(.number.precision(.fractionLength(0...1))) }
+        func size(_ zone: CGRect) -> String { let s = ZoneGrid.frame(of: zone, in: view.bounds, gap: 8).size; return "\(Int(s.width.rounded())) × \(Int(s.height.rounded())) pt" }
         mouse(.mouseMoved, 0.9, 0.52)
         save(view, "8-editeur")
+        let left = CGRect(x: 0.75, y: 0, width: 0.15, height: 1), right = CGRect(x: 0.9, y: 0, width: 0.1, height: 1)
+        check("a cut tells both widths", [("↔ 15 %", left), ("↔ 10 %", right)].allSatisfy { view.texts.contains($0.0) && view.texts.contains(size($0.1)) } && !view.texts.contains("4"), view.texts.joined(separator: " | "))
+        check("other zones tell their size", view.texts.contains("35 × 100 %") && view.texts.contains(size(view.grid.zones[0])), "")
+        mouse(.mouseMoved, 0.9, 0.2, .shift)
+        save(view, "8b-coupe-horizontale")
+        check("a cut across tells both heights", view.texts.contains("↕ 20 %") && view.texts.contains("↕ 80 %"), view.texts.joined(separator: " | "))
+        mouse(.mouseMoved, 0.15, 1.0 / 3 + 0.002, .shift)
+        save(view, "8c-tiers")
+        check("thirds have a decimal", view.texts.contains("↕ \(n(33.3)) %") && view.texts.contains("↕ \(n(66.7)) %"), view.texts.joined(separator: " | "))
+        mouse(.mouseMoved, 0.77, 0.6)
+        save(view, "8d-trop-petit")
+        check("no size for a cut that is refused", !view.texts.contains { $0.hasPrefix("↔") } && view.texts.contains("4"), view.texts.joined(separator: " | "))
+        mouse(.mouseMoved, 0.35, 0.6)
+        save(view, "8e-ligne")
+        check("a line tells both sides", view.texts.contains { $0.hasPrefix("← 35 %") } && view.texts.contains { $0.hasPrefix("40 %") && $0.hasSuffix("→") }, view.texts.joined(separator: " | "))
+        let before = view.grid
+        mouse(.leftMouseDown, 0.35, 0.6); mouse(.leftMouseDragged, 0.4, 0.6); mouse(.leftMouseDragged, 0.45, 0.6)
+        save(view, "8f-ligne-deplacee")
+        check("and while it moves", view.texts.contains { $0.hasPrefix("← 45 %") } && view.texts.contains { $0.hasPrefix("30 %") && $0.hasSuffix("→") }, view.texts.joined(separator: " | "))
+        mouse(.leftMouseUp, 0.45, 0.6)
+        view.undo()
+        check("back to the same grid", view.grid == before, "")
         drag((0.5, 0.1), (0.5, 0.8))
         check("dragging across joins", view.grid.zones.count == 3, "\(view.grid.zones.count)")
         let made = view.grid

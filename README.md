@@ -61,6 +61,8 @@ Choose Custom Grid > Edit Grid in the menu bar. Start from a template or from th
 - drag a line to move it;
 - drag from one zone to another to join them.
 
+Before you click, the editor shows the size of the two zones you would get, as a share of the screen and in points, gaps left out. Each zone shows its own, and a line shows the size on each side while you point at it or move it.
+
 Then drag any window with fn held down. The zones appear, and the window takes the one where you drop it. Near the line between two zones, it takes both. The key and the gap between windows can be changed in the menu; the gap is the same as for tiling on that display.
 
 To start AppLancelot with your Mac, choose Open at Login in the menu.
