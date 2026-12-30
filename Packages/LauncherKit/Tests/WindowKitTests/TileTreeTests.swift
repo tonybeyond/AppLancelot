@@ -177,6 +177,17 @@ private func overlapping(_ frames: [Int: CGRect]) -> Int {
         h.merge([0, 3])
         check(h.zones == [CGRect(x: 0, y: 0, width: 1, height: 1)])
     }
+    /// Two lines one point apart on a large display stay two lines.
+    @Test func linesOnePointApart() {
+        let point = 1.0 / 5120
+        var g = ZoneGrid(columns: [0.5, 0.5], rows: [0.5, 0.5])
+        g.merge([0, 1])
+        g.split(0, vertical: true, at: 0.5 + point)
+        check(g.zones.count == 4 && covers(g))
+        let vertical = g.dividers.filter(\.vertical)
+        check(vertical.count == 2 && abs(abs(vertical[0].position - vertical[1].position) - point) < 1e-9)
+        for d in vertical { var h = g; check(abs(h.move(d, to: d.position + point) - d.position - point) < 1e-9 && covers(h) && h != g) }
+    }
     @Test func dividers() {
         var g = thirds
         check(g.dividers.count == 2)

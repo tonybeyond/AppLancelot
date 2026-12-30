@@ -4,7 +4,8 @@ import CoreGraphics
 public struct ZoneGrid: Equatable, Sendable {
     public private(set) var zones: [CGRect]
     static let smallest = 0.05
-    private static let tolerance = 0.0005
+    /// Well under one point, even on the largest display: lines are placed to the point.
+    private static let tolerance = 0.00005
 
     /// nil when the zones do not cover the screen exactly, as with damaged settings.
     public init?(zones: [CGRect]) {

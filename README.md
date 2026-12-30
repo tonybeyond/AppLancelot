@@ -58,10 +58,10 @@ With the mouse, drop a window on another one to swap them, or drag an edge to re
 Choose Custom Grid > Edit Grid in the menu bar. Start from a template or from the current grid:
 
 - click in a zone to split it, with ⇧ held for a horizontal line;
-- drag a line to move it;
+- drag a line to move it, to the point; with the pointer on it, the arrow keys move it by 1 point, or by 10 with ⇧;
 - drag from one zone to another to join them.
 
-Before you click, the editor shows the size of the two zones you would get, as a share of the screen and in points, gaps left out. Each zone shows its own, and a line shows the size on each side while you point at it or move it.
+Before you click, the editor shows the size of the two zones you would get, as a share of the screen and in points, gaps left out. Each zone shows its own, and a line shows the size on each side while you point at it or move it. Lines are drawn to the middle, the thirds, the quarters and each other: hold ⌥ to ignore these guides.
 
 Then drag any window with fn held down. The zones appear, and the window takes the one where you drop it. Near the line between two zones, it takes both. The key and the gap between windows can be changed in the menu; the gap is the same as for tiling on that display.
 

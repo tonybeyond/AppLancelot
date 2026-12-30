@@ -1312,6 +1312,16 @@
         }
       }
     },
+    "Arrow keys move the line under the pointer by 1 point, or by 10 with ⇧. Hold ⌥ to ignore the guides." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les flèches déplacent la ligne pointée de 1 point, ou de 10 avec ⇧. Maintenez ⌥ pour ignorer les repères."
+          }
+        }
+      }
+    },
     "Click to split. Hold ⇧ for a horizontal line. Drag a line to move it. Drag from one zone to another to join them." : {
       "localizations" : {
         "fr" : {

@@ -324,6 +324,42 @@ enum SelfCheck {
         mouse(.leftMouseUp, 0.45, 0.6)
         view.undo()
         check("back to the same grid", view.grid == before, "")
+        // To the point.
+        let w = view.bounds.width, h = view.bounds.height
+        func x() -> Double { view.grid.zones[0].width * w }
+        func press(_ key: NSEvent.SpecialKey, _ flags: NSEvent.ModifierFlags = []) {
+            let text = String(key.unicodeScalar)
+            if let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: editor.window.windowNumber, context: nil,
+                                            characters: text, charactersIgnoringModifiers: text, isARepeat: false, keyCode: 0) { view.keyDown(with: event) }
+        }
+        let from = (0.35 * w).rounded()
+        mouse(.leftMouseDown, 0.35, 0.6); mouse(.leftMouseDragged, (from + 23) / w, 0.6); mouse(.leftMouseUp, (from + 23) / w, 0.6)
+        check("a line stops at any point", abs(x() - from - 23) < 0.01, "\(x()) for \(from + 23)")
+        for _ in 0..<3 { press(.rightArrow) }
+        press(.leftArrow, .shift)
+        save(view, "8g-fleches")
+        check("arrows move it by 1 and 10", abs(x() - from - 16) < 0.01 && view.texts.contains { $0.hasPrefix("← ") }, "\(x()) for \(from + 16)")
+        let still = view.grid
+        press(.upArrow)
+        check("across, nothing moves", view.grid == still, "")
+        click((from + 200) / w, 0.6)
+        check("a click lets go of the line", view.grid == still, "\(view.grid.zones.count)")
+        view.undo()
+        check("the arrows are undone together", abs(x() - from - 23) < 0.01, "\(x())")
+        view.undo()
+        mouse(.leftMouseDown, 0.35, 0.6); mouse(.leftMouseDragged, 0.5 + 4 / w, 0.6)
+        let near = x()
+        mouse(.leftMouseDragged, 0.5 + 4 / w, 0.6, .option)
+        check("the middle attracts, except with option", abs(near - 0.5 * w) < 0.01 && abs(x() - (0.5 * w + 4).rounded()) < 0.01, "\(near), \(x())")
+        mouse(.leftMouseUp, 0.5 + 4 / w, 0.6)
+        view.undo()
+        mouse(.mouseMoved, 0.6, view.grid.zones[1].maxY)
+        let y = (view.grid.zones[1].height * h).rounded()
+        press(.downArrow)
+        check("a horizontal line too", abs(view.grid.zones[1].height * h - y - 1) < 0.01, "\(view.grid.zones[1].height * h) for \(y + 1)")
+        view.undo()
+        check("and back again", view.grid == before, "")
+        mouse(.mouseMoved, 0.1, 0.1)
         drag((0.5, 0.1), (0.5, 0.8))
         check("dragging across joins", view.grid.zones.count == 3, "\(view.grid.zones.count)")
         let made = view.grid

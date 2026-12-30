@@ -74,6 +74,9 @@ final class ZoneEditor: NSObject, NSWindowDelegate {
         let help = NSTextField(labelWithString: String(localized: "Click to split. Hold ⇧ for a horizontal line. Drag a line to move it. Drag from one zone to another to join them."))
         help.textColor = .labelColor
         help.font = .systemFont(ofSize: 13)
+        let fine = NSTextField(labelWithString: String(localized: "Arrow keys move the line under the pointer by 1 point, or by 10 with ⇧. Hold ⌥ to ignore the guides."))
+        fine.textColor = .secondaryLabelColor
+        fine.font = .systemFont(ofSize: 13)
         let templates = NSPopUpButton(frame: .zero, pullsDown: true)
         templates.addItem(withTitle: String(localized: "Templates"))
         templates.addItems(withTitles: Self.templates.map(\.title))
@@ -89,9 +92,10 @@ final class ZoneEditor: NSObject, NSWindowDelegate {
         saveButton.keyEquivalent = "\r"
         let controls = NSStackView(views: [templates, undoButton, cancelButton, saveButton])
         controls.spacing = 10
-        let stack = NSStackView(views: [help, controls])
+        let stack = NSStackView(views: [help, fine, controls])
         stack.orientation = .vertical
         stack.spacing = 12
+        stack.setCustomSpacing(4, after: help)
         stack.edgeInsets = NSEdgeInsets(top: 16, left: 22, bottom: 16, right: 22)
         let glass = NSGlassEffectView()
         glass.cornerRadius = 20
@@ -119,21 +123,27 @@ final class ZoneEditorView: ZoneView {
     private var gesture = Gesture.none
     /// Where the line being moved is, and where the pointer is along it.
     private var held: (position: Double, along: Double)?
+    /// The line the arrow keys move: it stays theirs, wherever it goes, until the pointer moves away.
+    private struct Selection { let vertical: Bool, along: Double; var position: Double, isRemembered = false; let pointer: NSPoint }
+    private var selected: Selection? { didSet { needsDisplay = true } }
     private var history: [ZoneGrid] = []
     private var pointer: NSPoint? { didSet { needsDisplay = true } }
-    private var isHorizontal = false { didSet { needsDisplay = true } }
+    private var flags: NSEvent.ModifierFlags = [] { didSet { needsDisplay = true } }
+    private var isHorizontal: Bool { flags.contains(.shift) }
 
     override var zoneOpacity: Double { 0.3 }
     override var acceptsFirstResponder: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     func apply(_ new: ZoneGrid) {
+        selected = nil
         guard new != grid else { return }
         remember(grid)
         grid = new
     }
     func undo() {
         guard let last = history.popLast() else { return NSSound.beep() }
+        selected = nil
         grid = last
         onChange()
     }
@@ -155,7 +165,19 @@ final class ZoneEditorView: ZoneView {
         }
     }
 
-    /// Where a click would split the zone: the pointer, drawn to the middle and the thirds.
+    /// To the point, unless one of the marks is close. ⌥ ignores the marks.
+    private func place(_ value: Double, vertical: Bool, marks: [Double]) -> Double {
+        let points: Double = vertical ? bounds.width : bounds.height
+        if !flags.contains(.option), let mark = marks.min(by: { abs($0 - value) < abs($1 - value) }), abs(mark - value) * points < 6 { return mark }
+        return (value * points).rounded() / points
+    }
+
+    /// Lines in the same direction, to align with.
+    private func lines(vertical: Bool, in grid: ZoneGrid, except d: ZoneGrid.Divider? = nil) -> [Double] {
+        grid.dividers.filter { $0.vertical == vertical && $0 != d }.map(\.position)
+    }
+
+    /// Where a click would split the zone: the pointer, drawn to the middle, the thirds and the other lines.
     private func cut(at p: NSPoint) -> (zone: Int, position: Double)? {
         let u = unit(p)
         guard let i = grid.zone(at: u) else { return nil }
@@ -163,11 +185,8 @@ final class ZoneEditorView: ZoneView {
         let start: Double = isHorizontal ? z.minY : z.minX
         let length: Double = isHorizontal ? z.height : z.width
         let value: Double = isHorizontal ? u.y : u.x
-        let points: Double = isHorizontal ? bounds.height : bounds.width
         let marks: [Double] = [start + length / 2, start + length / 3, start + 2 * length / 3]
-        let snapped = marks.first { abs($0 - value) * points < 12 }
-        // Whole percents elsewhere, as for a line that is moved.
-        return (i, snapped ?? (value * 100).rounded() / 100)
+        return (i, place(value, vertical: !isHorizontal, marks: marks + lines(vertical: !isHorizontal, in: grid)))
     }
 
     override func updateTrackingAreas() {
@@ -177,7 +196,10 @@ final class ZoneEditorView: ZoneView {
     override func mouseExited(with event: NSEvent) { pointer = nil }
     override func mouseMoved(with event: NSEvent) {
         let p = convert(event.locationInWindow, from: nil)
-        isHorizontal = event.modifierFlags.contains(.shift)
+        flags = event.modifierFlags
+        // A hand resting on the mouse does not take the line away from the arrow keys.
+        if let selected, hypot(p.x - selected.pointer.x, p.y - selected.pointer.y) < 4 { return }
+        selected = nil
         pointer = p
         switch divider(at: p)?.vertical {
         case true?: NSCursor.resizeLeftRight.set()
@@ -185,22 +207,26 @@ final class ZoneEditorView: ZoneView {
         case nil: NSCursor.arrow.set()
         }
     }
-    override func flagsChanged(with event: NSEvent) { isHorizontal = event.modifierFlags.contains(.shift) }
+    override func flagsChanged(with event: NSEvent) { flags = event.modifierFlags }
 
     override func mouseDown(with event: NSEvent) {
         let p = convert(event.locationInWindow, from: nil)
-        isHorizontal = event.modifierFlags.contains(.shift)
-        if let d = divider(at: p) { gesture = .divider(d, start: grid) } else if let zone = grid.zone(at: unit(p)) { gesture = .press(zone: zone, at: p) }
+        flags = event.modifierFlags
+        let hadSelection = selected != nil
+        selected = nil
+        // With a line in hand no cut is shown, so a click makes none: it only lets go of the line.
+        if let d = divider(at: p) { gesture = .divider(d, start: grid) } else if !hadSelection, let zone = grid.zone(at: unit(p)) { gesture = .press(zone: zone, at: p) }
     }
 
     override func mouseDragged(with event: NSEvent) {
         let p = convert(event.locationInWindow, from: nil), u = unit(p)
         pointer = nil
+        flags = event.modifierFlags
         switch gesture {
         case .divider(let d, let start):
             var moved = start
-            // Whole percents, so that both sides are easy to match on another screen.
-            let position = moved.move(d, to: ((d.vertical ? u.x : u.y) * 100).rounded() / 100)
+            let marks = [0.25, 1.0 / 3, 0.5, 2.0 / 3, 0.75] + lines(vertical: d.vertical, in: start, except: d)
+            let position = moved.move(d, to: place(d.vertical ? u.x : u.y, vertical: d.vertical, marks: marks))
             held = (position, min(max(d.vertical ? u.y : u.x, d.range.lowerBound + 0.001), d.range.upperBound - 0.001))
             grid = moved
         case .press(let zone, let from) where hypot(p.x - from.x, p.y - from.y) > 8:
@@ -221,7 +247,9 @@ final class ZoneEditorView: ZoneView {
             pointer = p
         }
         switch gesture {
-        case .divider(_, let start): if grid != start { remember(start) }
+        case .divider(let d, let start):
+            if grid != start { remember(start) }
+            selected = Selection(vertical: d.vertical, along: held?.along ?? (d.vertical ? unit(p).y : unit(p).x), position: held?.position ?? d.position, pointer: p)
         case .join: if highlighted.count > 1 { var joined = grid; joined.merge(highlighted); apply(joined) }
         case .press:
             guard let (zone, position) = cut(at: p) else { return }
@@ -231,7 +259,32 @@ final class ZoneEditorView: ZoneView {
         }
     }
 
+    /// Moves the line in hand, or the one under the pointer. Steps in a row are undone together.
+    private func nudge(vertical: Bool, by points: Double) {
+        if selected == nil, let pointer, let d = divider(at: pointer) {
+            selected = Selection(vertical: d.vertical, along: d.vertical ? unit(pointer).y : unit(pointer).x, position: d.position, pointer: pointer)
+        }
+        guard var line = selected, line.vertical == vertical,
+              let d = grid.dividers.first(where: { $0.vertical == vertical && abs($0.position - line.position) < 0.00005 && $0.range.contains(line.along) }) else { return NSSound.beep() }
+        let length: Double = vertical ? bounds.width : bounds.height
+        var moved = grid
+        line.position = moved.move(d, to: ((d.position * length).rounded() + points) / length)
+        guard moved != grid else { return NSSound.beep() }
+        if !line.isRemembered { remember(grid) }
+        line.isRemembered = true
+        grid = moved
+        selected = line
+    }
+
     override func keyDown(with event: NSEvent) {
+        let step = event.modifierFlags.contains(.shift) ? 10.0 : 1
+        switch event.specialKey {
+        case .leftArrow: return nudge(vertical: true, by: -step)
+        case .rightArrow: return nudge(vertical: true, by: step)
+        case .upArrow: return nudge(vertical: false, by: -step)
+        case .downArrow: return nudge(vertical: false, by: step)
+        default: break
+        }
         switch event.charactersIgnoringModifiers {
         case "\u{1B}": onCancel()
         case "\r", "\u{3}": onSave()
@@ -252,7 +305,7 @@ final class ZoneEditorView: ZoneView {
     private var cut: Cut?
 
     private func findCut() -> Cut? {
-        guard case .none = gesture, let pointer, divider(at: pointer) == nil, let (zone, position) = cut(at: pointer) else { return nil }
+        guard case .none = gesture, selected == nil, let pointer, divider(at: pointer) == nil, let (zone, position) = cut(at: pointer) else { return nil }
         var split = grid
         return Cut(zone: zone, position: position, parts: split.split(zone, vertical: !isHorizontal, at: position) ? Array(split.zones[zone...zone + 1]) : [])
     }
@@ -287,6 +340,7 @@ final class ZoneEditorView: ZoneView {
     /// The line under the pointer, or the one being moved.
     private var line: (vertical: Bool, position: Double, along: Double)? {
         if case .divider(let d, _) = gesture, let held { return (d.vertical, held.position, held.along) }
+        if let selected { return (selected.vertical, selected.position, selected.along) }
         guard case .none = gesture, let pointer, let d = divider(at: pointer) else { return nil }
         return (d.vertical, d.position, d.vertical ? unit(pointer).y : unit(pointer).x)
     }
