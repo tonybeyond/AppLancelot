@@ -7,6 +7,8 @@ import WindowKit
 final class AppLibrary {
     private(set) var apps: [Entry] = []
     private var entries = WindowAction.entries
+    /// Read again at each opening of the launcher, and forgotten when it closes.
+    private(set) var openWindows: [Entry] = []
     var onChange: () -> Void = {}
 
     private var usage: UsageHistory
@@ -27,8 +29,33 @@ final class AppLibrary {
     }
 
     func results(for query: String, limit: Int) -> [Entry] {
-        EntrySearch.results(for: query, in: entries, usage: usage, limit: limit)
+        EntrySearch.results(for: query, in: openWindows.isEmpty ? entries : entries + openWindows, usage: usage, limit: limit)
     }
+
+    // MARK: Open windows
+
+    /// Off the main thread: the launcher never waits for the other apps.
+    func readOpenWindows(of apps: [NSRunningApplication], isAllowed: @escaping @Sendable (ManagedApp) -> Bool = { WindowAccess.isAllowed(bundleID: $0.bundleID) }) async {
+        let found = await Self.windowsInBackground(apps.map { ManagedApp(pid: $0.processIdentifier, bundleID: $0.bundleIdentifier) }, isAllowed)
+        guard !Task.isCancelled else { return }
+        let byApp = Dictionary(grouping: found, by: \.pid)
+        openWindows = apps.flatMap { app -> [Entry] in
+            let windows = byApp[app.processIdentifier] ?? [], name = app.localizedName ?? "?"
+            // Opening the app already goes to its only window, unless the title says more.
+            if windows.count == 1, ["", name].contains(windows[0].title) { return [] }
+            return windows.map { Entry(name: $0.title.isEmpty ? name : $0.title, target: .open($0, app: name, path: app.bundleURL?.path(percentEncoded: false) ?? ""), alias: name) }
+        }
+    }
+
+    func forgetOpenWindows() { openWindows = [] }
+
+    @concurrent private static func windowsInBackground(_ apps: [ManagedApp], _ isAllowed: @Sendable (ManagedApp) -> Bool) async -> [OpenWindow] {
+        OpenWindow.all(of: apps, isAllowed: isAllowed)
+    }
+
+    @concurrent static func focus(_ window: OpenWindow) async { window.focus() }
+
+    // MARK: Usage and icons
 
     func recordLaunch(of entry: Entry) {
         usage.recordLaunch(of: entry.id)
@@ -41,12 +68,14 @@ final class AppLibrary {
 
     /// Drawn once at the displayed size: the original icons hold much larger bitmaps.
     func icon(for entry: Entry) -> NSImage {
-        if let icon = icons.object(forKey: entry.id as NSString) { return icon }
+        // The windows of an app share its icon.
+        let key = if case .open(_, _, let path) = entry.target { path } else { entry.id }
+        if let icon = icons.object(forKey: key as NSString) { return icon }
         let icon = switch entry.target {
-        case .app(let path): appIcon(path)
+        case .app(let path), .open(_, _, let path): appIcon(path)
         case .window(let action): action.icon
         }
-        icons.setObject(icon, forKey: entry.id as NSString)
+        icons.setObject(icon, forKey: key as NSString)
         return icon
     }
 

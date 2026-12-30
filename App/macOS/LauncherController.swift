@@ -23,6 +23,7 @@ private final class LauncherPanel: NSPanel {
 
 final class LauncherController: NSObject, NSTextFieldDelegate, NSWindowDelegate {
     var onWindowAction: (WindowAction) -> Void = { _ in }
+    var onOpenWindow: (OpenWindow) -> Void = { window in Task { await AppLibrary.focus(window) } }
     private let library: AppLibrary
     private let hotKeys: HotKeys
     private let shortcuts: AppShortcuts
@@ -34,6 +35,7 @@ final class LauncherController: NSObject, NSTextFieldDelegate, NSWindowDelegate 
     private var rows: [ResultRow] = []
     private var results: [Entry] = []
     private var selection = 0
+    private var windowReading: Task<Void, Never>?
     /// Top edge and centre of the panel, which stay put while the list grows.
     private var anchor = NSPoint.zero
 
@@ -77,11 +79,19 @@ final class LauncherController: NSObject, NSTextFieldDelegate, NSWindowDelegate 
         update()
         panel.makeKeyAndOrderFront(nil)
         panel.makeFirstResponder(field)
+        windowReading?.cancel()
+        windowReading = Task {
+            await library.readOpenWindows(of: WindowController.regularApps)
+            // Usually there before the first key. If not, a choice already made with the arrows stays as it is.
+            if !Task.isCancelled, !library.openWindows.isEmpty, !field.stringValue.isEmpty, selection == 0, recording == nil { update() }
+        }
     }
 
     func hide() {
         stopRecording()
         panel.orderOut(nil)
+        windowReading?.cancel()
+        library.forgetOpenWindows()
     }
 
     func drawNow() {
@@ -123,7 +133,11 @@ final class LauncherController: NSObject, NSTextFieldDelegate, NSWindowDelegate 
     }
 
     private func fill(_ row: ResultRow, _ i: Int) {
-        let detail = if case .app(let path) = results[i].target { i == selection ? recording ?? shortcuts.label(for: path) : shortcuts.label(for: path) } else { String?.none }
+        let detail: String? = switch results[i].target {
+        case .app(let path): (i == selection ? recording : nil) ?? shortcuts.label(for: path)
+        case .open(_, let app, _): app
+        case .window: nil
+        }
         row.show(results[i].name, icon: library.icon(for: results[i]), detail: detail ?? "")
     }
 
@@ -158,6 +172,7 @@ final class LauncherController: NSObject, NSTextFieldDelegate, NSWindowDelegate 
         case .window(let action):
             library.recordLaunch(of: entry)
             onWindowAction(action)
+        case .open(let window, _, _): onOpenWindow(window)
         }
     }
 

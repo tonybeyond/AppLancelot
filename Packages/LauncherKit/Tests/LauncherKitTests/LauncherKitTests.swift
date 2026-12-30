@@ -1,6 +1,7 @@
+import ApplicationServices
 import Foundation
 import Testing
-import WindowKit
+@testable import WindowKit
 @testable import LauncherKit
 
 private func app(_ name: String, file: String? = nil) -> Entry { Entry(name: name, target: .app(path: "/Applications/\(file ?? name).app"), alias: file) }
@@ -70,6 +71,19 @@ private func names(_ query: String, _ apps: [Entry], _ usage: UsageHistory = .in
         #expect(names("left", [action, app("Go Left")]) == ["Left Half", "Go Left"])
         var u = UsageHistory(); u.recordLaunch(of: action.id, at: t0)
         #expect(names("", [action], u) == ["Left Half"])
+    }
+    @Test func openWindowsComeAfterAppsAndActions() {
+        func window(_ title: String, of app: String, _ pid: pid_t) -> Entry {
+            Entry(name: title, target: .open(OpenWindow(window: WindowRef(element: AXUIElementCreateApplication(pid), pid: pid), title: title), app: app, path: "/Applications/\(app).app"), alias: app)
+        }
+        let mail = window("Invoice from March", of: "Mail", 1), web = window("Left or right?", of: "Safari", 2)
+        let all = apps + [mail, web, Entry(name: "Left Half", target: .window(.named("leftHalf")!))]
+        #expect(names("invoice", all) == ["Invoice from March"])
+        #expect(names("march", all) == ["Invoice from March"])
+        #expect(names("mail", all) == ["Mail", "Invoice from March"])
+        #expect(names("left", all) == ["Left Half", "Left or right?"])
+        #expect(names("", all) == [])
+        #expect(mail.id != web.id)
     }
     @Test func limit() { #expect(names("a", (0..<20).map { app("App \($0)") }, limit: 8).count == 8) }
 }

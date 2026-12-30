@@ -1,23 +1,24 @@
 import Foundation
 import WindowKit
 
-/// Something the launcher can run: an installed app or a window action, with its searchable names prepared once so that a query allocates almost nothing.
+/// Something the launcher can run: an installed app, an open window or a window action, with its searchable names prepared once so that a query allocates almost nothing.
 public struct Entry: Sendable, Equatable {
-    public enum Target: Sendable, Equatable { case app(path: String), window(WindowAction) }
+    public enum Target: Sendable, Equatable { case app(path: String), window(WindowAction), open(OpenWindow, app: String, path: String) }
 
     public let name: String
     public let target: Target
     let keys: [SearchKey]
 
-    /// Key of the usage history. For an app, its path as found on disk.
+    /// Key of the usage history, where open windows never go. For an app, its path as found on disk.
     public var id: String {
         switch target {
         case .app(let path): path
         case .window(let action): "window:\(action.id)"
+        case .open(let window, _, _): "open:\(window.id)"
         }
     }
 
-    /// `alias` is a second name to search: for an app its name on disk ("Calendar"), which can differ from the localized `name` ("Calendrier").
+    /// `alias` is a second name to search: for an app its name on disk ("Calendar"), which can differ from the localized `name` ("Calendrier"); for an open window, the name of its app.
     public init(name: String, target: Target, alias: String? = nil) {
         self.name = name
         self.target = target

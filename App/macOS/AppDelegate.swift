@@ -136,6 +136,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let toggle = menu.addItem(withTitle: String(localized: "Use Keyboard Shortcuts"), action: #selector(toggleWindowShortcuts), keyEquivalent: "")
         toggle.target = self
         toggle.state = windows.shortcutsEnabled ? .on : .off
+        let outline = menu.addItem(withTitle: String(localized: "Outline the Active Window"), action: #selector(toggleOutline), keyEquivalent: "")
+        outline.target = self
+        outline.state = windows.outlinesFocus ? .on : .off
         return menu
     }
 
@@ -239,6 +242,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func showLauncher() { launcher.show() }
 
     @objc private func toggleWindowShortcuts() { windows.shortcutsEnabled.toggle() }
+
+    @objc private func toggleOutline() { windows.outlinesFocus.toggle() }
 
     @objc private func runWindowAction(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? String, let action = WindowAction.named(raw) else { return }

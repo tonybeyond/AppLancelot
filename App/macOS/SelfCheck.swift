@@ -106,6 +106,7 @@ enum SelfCheck {
             picture("5-usage")
 
             await checkShortcuts(launcher, shortcuts, check, picture)
+            await checkOpenWindows(launcher, library, check, picture)
 
             let fake = URL(filePath: NSHomeDirectory() + "/Applications/LancelotSelfCheck.app")
             try? FileManager.default.createDirectory(at: fake, withIntermediateDirectories: true)
@@ -182,6 +183,77 @@ enum SelfCheck {
         press("k", kVK_ANSI_K, .command); press("\u{8}", kVK_Delete); await pause()
         check("delete removes it", shortcuts.items.isEmpty && launcher.isVisible, "")
         launcher.hide()
+    }
+
+    /// On windows of its own, read and watched through the same code as those of other apps.
+    private static func checkOpenWindows(_ launcher: LauncherController, _ library: AppLibrary, _ check: @MainActor (String, Bool, String) -> Void, _ picture: @MainActor (String) -> Void) async {
+        func pause(_ ms: Int = 400) async { try? await Task.sleep(for: .milliseconds(ms)) }
+        let area = NSScreen.main!.visibleFrame
+        let windows = ["Zebra Report", "Zebra Notes"].enumerated().map { i, title in
+            let window = NSWindow(contentRect: NSRect(x: area.minX + 80 + Double(i) * 460, y: area.midY - 100, width: 420, height: 260), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+            window.title = title
+            window.isReleasedWhenClosed = false
+            return window
+        }
+        final class Front { var isAllowed = true }
+        let front = Front()
+        // The windows of this very process must be moved from the main thread. Those of other apps never are.
+        launcher.onOpenWindow = { $0.focus() }
+        let outline = FocusOutline(isAllowed: { _ in true }) { front.isAllowed ? ManagedApp(pid: getpid(), bundleID: nil) : nil }
+        func isAround(_ window: NSWindow) -> Bool {
+            outline.window.isVisible && outline.window.frame == window.frame.insetBy(dx: -FocusOutline.lineWidth, dy: -FocusOutline.lineWidth)
+        }
+        func state() -> String { "visible \(outline.window.isVisible), \(outline.window.frame), windows \(windows.map(\.frame))" }
+        NSApp.activate()
+        windows.forEach { $0.makeKeyAndOrderFront(nil) }
+        outline.start(); await pause(700)
+        check("the line surrounds the focused window", isAround(windows[1]), state())
+        check("the line lets the mouse through, out of Mission Control", outline.window.ignoresMouseEvents && outline.window.collectionBehavior.contains(.transient), "")
+        windows[0].makeKeyAndOrderFront(nil); await pause()
+        check("it follows the focus", isAround(windows[0]), state())
+        windows[0].setFrame(windows[0].frame.offsetBy(dx: 30, dy: 40).insetBy(dx: 10, dy: 20), display: true); await pause()
+        check("it follows a move", isAround(windows[0]), state())
+        windows[0].setFrameOrigin(NSPoint(x: area.minX, y: windows[0].frame.minY)); await pause()
+        check("it stays on the screen", outline.window.isVisible && outline.window.frame.minX == NSScreen.main!.frame.minX, state())
+
+        // Read with the launcher closed, then searched.
+        await library.readOpenWindows(of: [.current], isAllowed: { _ in true })
+        let found = library.results(for: "zebra", limit: 8)
+        check("open windows are found by title", Set(found.map(\.name)) == Set(windows.map(\.title)), found.map(\.name).joined(separator: ", "))
+        launcher.show(); await pause()
+        await library.readOpenWindows(of: [.current], isAllowed: { _ in true })
+        launcher.setQuery("zebra no"); await pause(120)
+        check("the launcher lists them", launcher.resultNames == ["Zebra Notes"], launcher.resultNames.joined(separator: ", "))
+        picture("12-fenetres")
+        key("\r", kVK_Return, launcher); await pause()
+        check("return goes to the window", windows[1].isKeyWindow && !launcher.isVisible, "")
+        check("the line goes there too", isAround(windows[1]), state())
+        check("closed launcher forgets them", library.openWindows.isEmpty && library.results(for: "zebra", limit: 8).isEmpty, "")
+
+        windows[1].miniaturize(nil); await pause(1500)
+        check("no line around a minimized window", !isAround(windows[1]), state())
+        await library.readOpenWindows(of: [.current], isAllowed: { _ in true })
+        let minimized = library.openWindows.first { $0.name == "Zebra Notes" }
+        check("a minimized window is found", minimized != nil, library.openWindows.map(\.name).joined(separator: ", "))
+        if case .open(let window, _, _) = minimized?.target { window.focus() }
+        await pause(1500)
+        check("and comes out of the Dock", !windows[1].isMiniaturized && windows[1].isKeyWindow, "")
+        check("with its line", isAround(windows[1]), state())
+
+        windows[1].close(); await pause(900)
+        check("no line around a closed window", !isAround(windows[1]), state())
+        windows[0].close(); await pause(900)
+        check("no line without a window", !outline.window.isVisible, state())
+        windows[0].makeKeyAndOrderFront(nil); await pause(700)
+        check("it comes back", outline.window.isVisible, state())
+        front.isAllowed = false
+        NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.didActivateApplicationNotification, object: nil); await pause()
+        check("no line for an app that is not allowed", !outline.window.isVisible, state())
+        outline.stop()
+        windows[0].close()
+        library.forgetOpenWindows()
+        NSApp.deactivate()
+        await pause()
     }
 
     /// Works on its own settings: the user's grid is left alone.

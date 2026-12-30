@@ -8,6 +8,7 @@ final class WindowController {
     private let engine = WindowEngine()
     let zones: ZoneSnapper
     private var editor: ZoneEditor?
+    private lazy var outline = FocusOutline()
     private let defaults: UserDefaults
     private var isExplaining = false
     private var observers: [any NSObjectProtocol] = []
@@ -23,6 +24,7 @@ final class WindowController {
     func start() {
         updateShortcuts()
         if isTiling { startTiling() }
+        if outlinesFocus { outline.start() }
         zones.onDrop = { [weak self] in self?.place($0) }
         zones.start()
     }
@@ -34,6 +36,15 @@ final class WindowController {
         set {
             defaults.set(newValue, forKey: "windowShortcuts")
             updateShortcuts()
+        }
+    }
+
+    /// Off at first.
+    var outlinesFocus: Bool {
+        get { defaults.bool(forKey: "focusOutline") }
+        set {
+            defaults.set(newValue, forKey: "focusOutline")
+            if newValue { outline.start() } else { outline.stop() }
         }
     }
 

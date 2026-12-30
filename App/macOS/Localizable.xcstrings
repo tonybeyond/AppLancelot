@@ -282,6 +282,16 @@
         }
       }
     },
+    "Outline the Active Window" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entourer la fenêtre active"
+          }
+        }
+      }
+    },
     "Use Keyboard Shortcuts" : {
       "localizations" : {
         "fr" : {

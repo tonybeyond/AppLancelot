@@ -2,7 +2,7 @@
 
 A fast app launcher and window manager for macOS 27 and later, written in Swift and AppKit. It lives in the menu bar, uses about 20 MB of memory and no CPU while idle.
 
-- **Launcher.** ⌥Space opens a search field. It finds apps and window actions, and learns which ones you use.
+- **Launcher.** ⌥Space opens a search field. It finds apps, open windows and window actions, and learns which ones you use.
 - **App shortcuts.** Give an app its own shortcut to open it, or bring it to the front, without the launcher.
 - **Window arrangements.** Halves, corners, thirds, fourths and sixths, plus size, position and display actions, from the keyboard, the menu or the launcher.
 - **Automatic tiling.** Optional, off by default, inspired by Hyprland's dwindle layout. Focus, swap, send and resize windows with the arrow keys.
@@ -32,6 +32,12 @@ All of them can be turned off in the menu. Keys are physical: they stay in the s
 ### Your own, for apps
 
 In the launcher, select an app, press ⌘K, then type the shortcut you want. It needs ⌃ or ⌥, or a function key. Type ⌫ instead to remove it. The launcher shows the shortcut beside the app, and App Shortcuts in the menu lists them all.
+
+### Open windows
+
+Type part of the title of a window, or the name of its app, and press Return to go to it. The launcher finds the windows of the current Space, and those minimized or hidden, of the apps you allowed (see [Access to other apps](#access-to-other-apps)). Titles are read when the launcher opens, never saved, and forgotten when it closes.
+
+To see at a glance which window has the keyboard, turn on Windows > Outline the Active Window in the menu. It is off by default, and also works only for the apps you allowed.
 
 ### While tiling
 
@@ -84,7 +90,7 @@ macOS asks you to allow any app that moves the windows of others. From macOS 27.
 
 The grid shows without permission too, but dropping a window in a zone needs access to its app.
 
-AppLancelot reads and changes the position, size and focus of windows. It has no network code and collects nothing.
+AppLancelot reads the title of windows, and reads and changes their position, size and focus. It has no network code and collects nothing.
 
 ## Known limits
 

@@ -137,7 +137,7 @@ public actor WindowEngine {
     /// Windows visible in the current Space, front to back. Apps are asked at the same time, so a slow one only delays itself.
     private func visibleWindows(of pids: [pid_t]) -> [Found] {
         let onScreen = AX.onScreen()
-        let found = Self.concurrently(pids) { pid -> [Found] in
+        let found = AX.concurrently(pids) { pid -> [Found] in
             AX.windows(pid).compactMap { window in
                 guard let frame = AX.frame(window) else { return nil }
                 let depth = if let id = AX.windowID(window) { onScreen.firstIndex { $0.id == id } }
@@ -149,18 +149,11 @@ public actor WindowEngine {
         return found.flatMap { $0 }.sorted { $0.depth < $1.depth }
     }
 
-    private static func concurrently<In: Sendable, Out: Sendable>(_ items: [In], _ work: @Sendable (In) -> Out) -> [Out] {
-        guard items.count > 1 else { return items.map(work) }
-        let results = Results<Out>(count: items.count)
-        DispatchQueue.concurrentPerform(iterations: items.count) { results.set(work(items[$0]), at: $0) }
-        return results.values
-    }
-
     /// Moves windows, one task per app. Returns the frames they really took.
     private func move(_ moves: [(window: WindowRef, target: CGRect, area: CGRect)]) -> [WindowRef: CGRect] {
         struct Move: Sendable { let window: WindowRef, target: CGRect, area: CGRect }
         let byApp = Array(Dictionary(grouping: moves.map { Move(window: $0.window, target: $0.target, area: $0.area) }, by: \.window.pid).values)
-        let frames = Self.concurrently(byApp) { moves in
+        let frames = AX.concurrently(byApp) { moves in
             AX.withoutAnimations(moves[0].window.pid) { moves.map { ($0.window, AX.move($0.window, to: $0.target, inside: $0.area).1) } }
         }
         return Dictionary(frames.flatMap { $0 }, uniquingKeysWith: { $1 })
@@ -202,7 +195,7 @@ public actor WindowEngine {
 
     /// Windows stay where they are. "Restore" gives each one its original frame.
     public func stopTiling() {
-        for (_, observer) in observers { CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes) }
+        for observer in observers.values { AX.stop(observer) }
         observers = [:]
         watched = []
         (trees, current, slots) = ([], [], [:])
@@ -522,28 +515,13 @@ public actor WindowEngine {
     private func watch(_ pids: [pid_t]) {
         guard let events else { return }
         for (pid, observer) in observers where !pids.contains(pid) {
-            CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes)
+            AX.stop(observer)
             observers[pid] = nil
             watched = watched.filter { $0.pid != pid }
         }
         for pid in pids where observers[pid] == nil {
-            var created: AXObserver?
-            guard AXObserverCreate(pid, { _, element, notification, context in
-                let box = Unmanaged<EventBox>.fromOpaque(context!).takeUnretainedValue()
-                var pid: pid_t = 0
-                if notification as String == kAXFocusedWindowChangedNotification, AXUIElementGetPid(element, &pid) == .success {
-                    box.onFocus(WindowRef(element: element, pid: pid))
-                }
-                box.onEvent()
-            }, &created) == .success, let observer = created else { continue }
-            let app = AX.app(pid), context = Unmanaged.passUnretained(events).toOpaque()
-            var working = false
-            for name in [kAXWindowCreatedNotification, kAXFocusedWindowChangedNotification, kAXWindowMovedNotification, kAXWindowResizedNotification,
-                         kAXWindowMiniaturizedNotification, kAXWindowDeminiaturizedNotification] {
-                if AXObserverAddNotification(observer, app, name as CFString, context) == .success { working = true }
-            }
-            guard working else { continue } // the app is still starting: the next layout tries again
-            CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes)
+            // An app that is still starting refuses: the next layout tries again.
+            guard let observer = AX.observe(pid, events) else { continue }
             observers[pid] = observer
         }
     }
@@ -552,24 +530,7 @@ public actor WindowEngine {
         guard let events else { return }
         for window in windows where !watched.contains(window) {
             guard let observer = observers[window.pid] else { continue }
-            if AXObserverAddNotification(observer, window.element, kAXUIElementDestroyedNotification as CFString, Unmanaged.passUnretained(events).toOpaque()) == .success {
-                watched.insert(window)
-            }
+            if AX.observeClosing(of: window, observer, events) { watched.insert(window) }
         }
     }
-}
-
-/// What the C callback of an observer can reach.
-private final class EventBox: Sendable {
-    let onEvent: @Sendable () -> Void
-    let onFocus: @Sendable (WindowRef) -> Void
-    init(onEvent: @escaping @Sendable () -> Void, onFocus: @escaping @Sendable (WindowRef) -> Void) { (self.onEvent, self.onFocus) = (onEvent, onFocus) }
-}
-
-private final class Results<Value: Sendable>: @unchecked Sendable {
-    private var storage: [Value?]
-    private let lock = NSLock()
-    init(count: Int) { storage = Array(repeating: nil, count: count) }
-    func set(_ value: Value, at i: Int) { lock.withLock { storage[i] = value } }
-    var values: [Value] { lock.withLock { storage.compactMap { $0 } } }
 }

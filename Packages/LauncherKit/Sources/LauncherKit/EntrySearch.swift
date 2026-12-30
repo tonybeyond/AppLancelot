@@ -6,6 +6,8 @@ public enum EntrySearch {
     static let usageWeight = 150.0
     /// For an equal match an app comes before a window action, which is still ahead of any weaker match.
     static let actionPenalty = 50.0
+    /// Open windows come and go: they must not take the place of an app or an action that matches as well.
+    static let windowPenalty = 60.0
     /// The many cells of the grids come after everything else that matches as well.
     static let cellPenalty = 90.0
 
@@ -16,7 +18,11 @@ public enum EntrySearch {
         for entry in entries {
             let points = usage.points(for: entry.id, at: date)
             let bonus = usageWeight * points / (points + 5)
-            let penalty = if case .window(let action) = entry.target { action.isCell ? cellPenalty : actionPenalty } else { 0.0 }
+            let penalty = switch entry.target {
+            case .app: 0.0
+            case .window(let action): action.isCell ? cellPenalty : actionPenalty
+            case .open: windowPenalty
+            }
             if q.isEmpty {
                 if points > 0 { hits.append((entry, bonus)) }
             } else if let tier = entry.keys.compactMap({ Matcher.tier(q, in: $0) }).max() {
